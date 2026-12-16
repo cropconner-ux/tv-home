@@ -5,8 +5,8 @@ window.TV_CONFIG = {
   // Minutes without a button press before the idle screen takes over.
   idleMinutes: 5,
 
-  // How often the background scene changes, in minutes.
-  sceneRotateMinutes: 180,
+  // Which design to show (1, 2 or 3). Preview links can add ?look=2.
+  look: 1,
 
   // Main row of apps, in order. "pkg" is the Android TV package name.
   apps: [
@@ -31,59 +31,75 @@ window.TV_CONFIG = {
   // Used if a season's station will not play.
   fallbackStation: "groovesalad",
 
-  // Share of scene changes that pull from the fantasy set.
+  // Share of days that get a fantasy scene.
   fantasyShare: 0.25,
 
   // Every scene and when it fits. A scene only shows once its image is in
-  // docs/art and listed in art/manifest.json.
-  //   seasons: when it can appear ("all" for any time of year)
+  // docs/art and listed in art/manifest.json. One scene is picked each
+  // morning and stays all day (day art fading into night art). You can
+  // change it from the screensaver with left/right, or from More > Scenes.
+  //   name:    shown when you switch scenes
+  //   seasons: when it can be picked ("all" for any time of year)
   //   weather: conditions that make it 4x as likely
   //            (clear, cloudy, rain, storm, snow, fog)
   //   avoid:   conditions that rule it out
   //   single:  one image instead of a day/night pair
-  //   indoor:  no rain drawn over it when it rains outside
+  //   ground:  "snow" for snowy scenes. They never get rain drawn on them.
+  //   windows: for indoor scenes, where the glass is, as [x, y, width, height]
+  //            on a 1920x1080 picture ("o" at the end for a round window).
+  //            Weather and outdoor effects only show inside these.
+  //            An empty list means no weather at all (underground).
   //   effects: animations, replacing the season's own
   scenes: [
-    { id: "christmas-1", seasons: ["christmas"], weather: ["snow", "cloudy"], indoor: true, effects: ["sparkle"] },
-    { id: "christmas-2", seasons: ["christmas"], weather: ["snow", "cloudy"] },
-    { id: "christmas-3", seasons: ["christmas"], weather: ["clear"] },
+    { id: "christmas-1", name: "Living room by the fire", seasons: ["christmas"], weather: ["snow", "cloudy"], ground: "snow",
+      windows: [[150, 110, 650, 560]], effects: ["snow"] },
+    { id: "christmas-2", name: "Brownstones and the L", seasons: ["christmas"], weather: ["snow", "cloudy"], ground: "snow" },
+    { id: "christmas-3", name: "Cabin in the pines", seasons: ["christmas"], weather: ["clear"], ground: "snow" },
 
-    { id: "winter-1", seasons: ["winter"], weather: ["clear", "cloudy"], avoid: ["rain", "storm"] },
-    { id: "winter-2", seasons: ["winter", "christmas"], weather: ["snow"], indoor: true, effects: ["snow"] },
-    { id: "winter-3", seasons: ["winter"], weather: ["snow", "fog"] },
+    { id: "winter-1", name: "Frozen lakefront", seasons: ["winter"], weather: ["clear", "cloudy"], avoid: ["rain", "storm"], ground: "snow" },
+    { id: "winter-2", name: "Window seat", seasons: ["winter", "christmas"], weather: ["snow"], ground: "snow",
+      windows: [[0, 60, 120, 680], [1125, 95, 700, 615]], effects: ["snow"] },
+    { id: "winter-3", name: "Conservatory in the snow", seasons: ["winter"], weather: ["snow", "fog"], ground: "snow" },
 
-    { id: "spring-1", seasons: ["spring"], weather: ["clear"], avoid: ["rain", "storm"] },
-    { id: "spring-2", seasons: ["spring", "summer"], weather: ["rain", "storm", "cloudy"], indoor: true, effects: ["rain"] },
-    { id: "spring-3", seasons: ["spring"], weather: ["clear", "cloudy"] },
+    { id: "spring-1", name: "Riverwalk in bloom", seasons: ["spring"], weather: ["clear"], avoid: ["rain", "storm"] },
+    { id: "spring-2", name: "Sunroom in the rain", seasons: ["spring", "summer"], weather: ["rain", "storm", "cloudy"],
+      windows: [[0, 135, 455, 455], [640, 0, 1280, 650]], effects: [] },
+    { id: "spring-3", name: "Cottage by the creek", seasons: ["spring"], weather: ["clear", "cloudy"] },
 
-    { id: "summer-1", seasons: ["summer"], weather: ["clear"], avoid: ["rain", "storm"] },
-    { id: "summer-2", seasons: ["summer"], weather: ["clear"], avoid: ["rain", "storm", "fog"] },
-    { id: "summer-3", seasons: ["summer"], weather: ["clear", "cloudy"] },
+    { id: "summer-1", name: "Rooftop by the ballpark", seasons: ["summer"], weather: ["clear"], avoid: ["rain", "storm"] },
+    { id: "summer-2", name: "Lakefront beach", seasons: ["summer"], weather: ["clear"], avoid: ["rain", "storm", "fog"] },
+    { id: "summer-3", name: "Lake cabin", seasons: ["summer"], weather: ["clear", "cloudy"] },
 
-    { id: "fall-1", seasons: ["fall", "halloween"], weather: ["clear", "cloudy"] },
-    { id: "fall-2", seasons: ["fall", "thanksgiving"], weather: ["rain", "cloudy"], indoor: true },
-    { id: "fall-3", seasons: ["fall"], weather: ["clear"], avoid: ["rain", "storm"] },
+    { id: "fall-1", name: "Bungalow street", seasons: ["fall", "halloween"], weather: ["clear", "cloudy"] },
+    { id: "fall-2", name: "Porch over the hills", seasons: ["fall", "thanksgiving"], weather: ["rain", "cloudy"],
+      windows: [[0, 90, 640, 920], [640, 330, 1120, 430]] },
+    { id: "fall-3", name: "Apple orchard", seasons: ["fall"], weather: ["clear"], avoid: ["rain", "storm"] },
 
-    { id: "halloween-1", seasons: ["halloween"], weather: ["clear", "fog"] },
-    { id: "halloween-2", seasons: ["halloween"], weather: ["clear", "cloudy"] },
-    { id: "halloween-3", seasons: ["halloween"], weather: ["cloudy", "rain", "fog"] },
+    { id: "halloween-1", name: "Victorian house", seasons: ["halloween"], weather: ["clear", "fog"] },
+    { id: "halloween-2", name: "Pumpkin patch", seasons: ["halloween"], weather: ["clear", "cloudy"] },
+    { id: "halloween-3", name: "Brick two-flats", seasons: ["halloween"], weather: ["cloudy", "rain", "fog"] },
 
-    { id: "thanksgiving-1", seasons: ["thanksgiving"], weather: ["cloudy", "rain", "snow"], indoor: true },
-    { id: "thanksgiving-2", seasons: ["thanksgiving"], weather: ["clear"], avoid: ["rain", "storm"] },
-    { id: "thanksgiving-3", seasons: ["thanksgiving"], weather: ["cloudy", "rain"], indoor: true },
+    { id: "thanksgiving-1", name: "Harvest table", seasons: ["thanksgiving"], weather: ["cloudy", "rain", "snow"],
+      windows: [[905, 125, 560, 475]] },
+    { id: "thanksgiving-2", name: "Harvest barn", seasons: ["thanksgiving"], weather: ["clear"], avoid: ["rain", "storm"] },
+    { id: "thanksgiving-3", name: "Pies on the sill", seasons: ["thanksgiving"], weather: ["cloudy", "rain"],
+      windows: [[700, 0, 760, 780]] },
 
-    // Fantasy set
-    { id: "fantasy-1", group: "fantasy", single: true, seasons: ["all"], weather: ["rain", "snow", "storm", "cloudy"], indoor: true, effects: ["embers"] },
-    { id: "fantasy-2", group: "fantasy", single: true, seasons: ["spring", "summer", "fall", "halloween"], weather: ["rain", "storm"], effects: ["rain"] },
-    { id: "fantasy-3", group: "fantasy", single: true, seasons: ["fall", "halloween", "thanksgiving", "winter"], weather: ["fog", "cloudy"], effects: ["embers"] },
-    { id: "fantasy-4", group: "fantasy", single: true, seasons: ["winter", "christmas", "thanksgiving", "fall"], weather: ["snow", "cloudy"], indoor: true, effects: ["embers"] },
-    { id: "fantasy-5", group: "fantasy", single: true, seasons: ["spring", "summer", "fall"], weather: ["clear", "fog"], avoid: ["snow"], effects: ["runes", "fireflies"] },
-    { id: "fantasy-6", group: "fantasy", single: true, seasons: ["spring", "summer", "fall"], weather: ["clear"], avoid: ["rain", "storm", "snow"], effects: ["embers", "sparkle"] },
-    { id: "fantasy-7", group: "fantasy", single: true, seasons: ["all"], weather: ["rain", "snow", "cloudy"], indoor: true, effects: ["runes"] },
-    { id: "fantasy-8", group: "fantasy", single: true, seasons: ["spring", "summer"], weather: ["clear", "cloudy"], avoid: ["snow"], effects: ["fireflies", "petals"] },
-    { id: "fantasy-christmas", group: "fantasy", single: true, seasons: ["christmas", "winter"], weather: ["snow", "clear"], effects: ["snow", "sparkle"] },
-    { id: "fantasy-halloween", group: "fantasy", single: true, seasons: ["halloween"], weather: ["fog", "cloudy", "clear"], effects: ["runes", "leaves"] },
-    { id: "fantasy-spring", group: "fantasy", single: true, seasons: ["spring"], weather: ["rain", "cloudy"], effects: ["runes", "rain"] },
-    { id: "fantasy-summer", group: "fantasy", single: true, seasons: ["summer"], weather: ["clear"], avoid: ["storm"], effects: ["sparkle", "fireflies"] },
+    // Fantasy set. These are night scenes, so they stay moody all day.
+    { id: "fantasy-1", name: "The tavern", group: "fantasy", single: true, seasons: ["all"], weather: ["rain", "snow", "storm", "cloudy"],
+      windows: [[1030, 330, 360, 215]], effects: ["embers"] },
+    { id: "fantasy-2", name: "Storm tower", group: "fantasy", single: true, seasons: ["spring", "summer", "fall", "halloween"], weather: ["rain", "storm"], effects: [] },
+    { id: "fantasy-3", name: "Dungeon gate", group: "fantasy", single: true, seasons: ["fall", "halloween", "thanksgiving", "winter"], weather: ["fog", "cloudy"], effects: ["embers"] },
+    { id: "fantasy-4", name: "Dwarven forge", group: "fantasy", single: true, seasons: ["winter", "christmas", "thanksgiving", "fall"], weather: ["snow", "cloudy"],
+      windows: [], effects: ["embers"] },
+    { id: "fantasy-5", name: "Rune shrine", group: "fantasy", single: true, seasons: ["spring", "summer", "fall"], weather: ["clear", "fog"], avoid: ["snow"], effects: ["runes", "fireflies"] },
+    { id: "fantasy-6", name: "Adventurers' camp", group: "fantasy", single: true, seasons: ["spring", "summer", "fall"], weather: ["clear"], avoid: ["rain", "storm", "snow"], effects: ["embers", "sparkle"] },
+    { id: "fantasy-7", name: "Alchemist's study", group: "fantasy", single: true, seasons: ["all"], weather: ["rain", "snow", "cloudy"],
+      windows: [[1340, 215, 290, 295, "o"]], effects: ["runes"] },
+    { id: "fantasy-8", name: "Elven ruins", group: "fantasy", single: true, seasons: ["spring", "summer"], weather: ["clear", "cloudy"], avoid: ["snow"], effects: ["fireflies", "petals"] },
+    { id: "fantasy-christmas", name: "Snowed-in inn", group: "fantasy", single: true, seasons: ["christmas", "winter"], weather: ["snow", "clear"], ground: "snow", effects: ["snow", "sparkle"] },
+    { id: "fantasy-halloween", name: "Haunted chapel", group: "fantasy", single: true, seasons: ["halloween"], weather: ["fog", "cloudy", "clear"], effects: ["runes", "leaves"] },
+    { id: "fantasy-spring", name: "Druid grove", group: "fantasy", single: true, seasons: ["spring"], weather: ["rain", "cloudy"], effects: ["runes"] },
+    { id: "fantasy-summer", name: "Harbor town", group: "fantasy", single: true, seasons: ["summer"], weather: ["clear"], avoid: ["storm"], effects: ["sparkle", "fireflies"] },
   ],
 };

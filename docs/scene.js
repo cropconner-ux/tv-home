@@ -224,17 +224,38 @@
     this.last = 0;
     this._tick = this.tick.bind(this);
   }
-  FX.prototype.set = function (types, daylight) {
+  // list: [{ type, count?, clip? }]. Items with clip only draw inside
+  // the windows (1920x1080 rects), for indoor scenes.
+  FX.prototype.set = function (list, daylight, windows) {
     this.daylight = daylight;
-    const key = types.slice().sort().join(",");
+    const key = JSON.stringify([list, windows || null]);
     if (key === this.key) return;
     this.key = key;
-    this.types = types;
+    this.windows = windows || null;
     this.parts = [];
     const counts = { snow: 140, rain: 160, leaves: 26, petals: 34, fireflies: 28, sparkle: 26, embers: 34, runes: 18 };
-    types.forEach((t) => {
-      for (let i = 0; i < (counts[t] || 0); i++) this.parts.push(this.spawn(t, true));
+    list.forEach((item) => {
+      const n = item.count || counts[item.type] || 0;
+      for (let i = 0; i < n; i++) {
+        const p = this.spawn(item.type, true);
+        p.clip = !!item.clip;
+        this.parts.push(p);
+      }
     });
+  };
+  FX.prototype.respawn = function (i, p) {
+    const q = this.spawn(p.type, false);
+    q.clip = p.clip;
+    this.parts[i] = q;
+  };
+  FX.prototype.clipPath = function (ctx) {
+    const k = this.W / 1920;
+    ctx.beginPath();
+    (this.windows || []).forEach((w) => {
+      if (w[4] === "o") ctx.ellipse((w[0] + w[2] / 2) * k, (w[1] + w[3] / 2) * k, w[2] / 2 * k, w[3] / 2 * k, 0, 0, Math.PI * 2);
+      else ctx.rect(w[0] * k, w[1] * k, w[2] * k, w[3] * k);
+    });
+    ctx.clip();
   };
   FX.prototype.spawn = function (type, anywhere) {
     const W = this.W, H = this.H, R = Math.random;
@@ -276,8 +297,13 @@
     this.last = now;
     const ctx = this.ctx, W = this.W, H = this.H, night = 1 - this.daylight;
     ctx.clearRect(0, 0, W, H);
+    const hasClip = this.parts.some((p) => p.clip);
+    if (hasClip) { ctx.save(); this.clipPath(ctx); }
+    for (let pass = hasClip ? 0 : 1; pass < 2; pass++) {
+    if (pass === 1 && hasClip) ctx.restore();
     for (let i = 0; i < this.parts.length; i++) {
       const p = this.parts[i];
+      if (!!p.clip !== (pass === 0)) continue;
       p.t += dt;
       switch (p.type) {
         case "snow":
@@ -350,13 +376,14 @@
         }
       }
       if (p.type === "embers" || p.type === "runes") {
-        if (p.y < -4 || (p.max && p.t > p.max)) { this.parts[i] = this.spawn(p.type, false); }
+        if (p.y < -4 || (p.max && p.t > p.max)) this.respawn(i, p);
         continue;
       }
       if (p.y > H + 4 || p.x > W + 6 || p.x < -6 || (p.type === "fireflies" && p.y > H + 2)) {
         if (p.type === "fireflies") { p.x = Math.random() * W; p.y = H * 0.5 + Math.random() * H * 0.45; p.vx = p.vy = 0; }
-        else this.parts[i] = this.spawn(p.type, false);
+        else this.respawn(i, p);
       }
+    }
     }
     requestAnimationFrame(this._tick);
   };

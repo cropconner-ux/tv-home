@@ -36,7 +36,9 @@
     seasonOverride: params.get("season"),
     weatherOverride: params.get("weather"),
     lastInput: Date.now(),
-    song: "",
+    look: +(params.get("look") || localStorage.getItem("look") || CFG.look || 1),
+    weatherTried: false,
+    musicBlocked: false,
   };
 
   // ---------- stage scaling ----------
@@ -190,24 +192,27 @@
   function renderHeadline() {
     const t = now();
     $("greeting").innerHTML = greeting(t);
-    const segs = [];
+    const segs = []; // [icon, html]
     if (state.sun) {
       const beforeRise = t < state.sun.rise, beforeSet = t < state.sun.set;
-      if (beforeRise) segs.push("Sunrise at <b>" + fmtShort(state.sun.rise) + "</b>");
-      else if (beforeSet) segs.push("Sunset at <b>" + fmtShort(state.sun.set) + "</b>");
+      if (beforeRise) segs.push(["sunrise", "Sunrise <b>" + fmtShort(state.sun.rise) + "</b>"]);
+      else if (beforeSet) segs.push(["sunset", "Sunset <b>" + fmtShort(state.sun.set) + "</b>"]);
       else {
         const tomorrow = new Date(t.getTime() + 86400000);
         const lat = state.loc ? state.loc.lat : 41.88, lon = state.loc ? state.loc.lon : -87.63;
-        segs.push("Sunrise at <b>" + fmtShort(sunTimes(tomorrow, lat, lon).rise) + "</b>");
+        segs.push(["sunrise", "Sunrise <b>" + fmtShort(sunTimes(tomorrow, lat, lon).rise) + "</b>"]);
       }
     }
     const hol = nextHoliday(t);
     if (hol && hol.days > 0 && hol.days <= 60) {
-      if (hol.days === 1) segs.push(esc(cap(hol.name)) + " is <b class=\"hl\">tomorrow</b>");
-      else segs.push("<b class=\"hl\">" + hol.days + " days</b> to " + esc(hol.name));
+      if (hol.days === 1) segs.push(["calendar", esc(cap(hol.name)) + " is <b class=\"hl\">tomorrow</b>"]);
+      else segs.push(["calendar", "<b class=\"hl\">" + hol.days + " days</b> to " + esc(hol.name)]);
     }
-    if (state.weather && state.weather.next) segs.push(state.weather.next);
-    $("info").innerHTML = segs.map((s) => '<span class="seg">' + s + "</span>").join("");
+    if (state.weather && state.weather.next) {
+      segs.push([/^Snow/.test(state.weather.next) ? "snow" : /^Storm/.test(state.weather.next) ? "storm" : "rain", state.weather.next]);
+    }
+    $("info").innerHTML = segs.map((s) =>
+      '<span class="seg"><span class="ic">' + icon(s[0]) + "</span><span>" + s[1] + "</span></span>").join("");
   }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
@@ -227,10 +232,16 @@
            "............", "..w...w...w.", "............", "....w...w...", "............", "..w...w...w."],
     storm: ["............", ".....ww.....", "....wwww....", "..wwwwwwww..", ".wwwwwwwwww.", "..gggggggg..",
             ".....yy.....", "....yy......", "...yyyy.....", ".....yy.....", "....yy......", "............"],
+    sunrise: ["............", ".....yy.....", "....yyyy....", ".....yy.....", "............", "..y.yyyy.y..",
+              "...yyyyyy...", "..yyyyyyyy..", "gggggggggggg", "............", ".gggggggggg.", "............"],
+    sunset: ["............", "....oooo....", ".....oo.....", "............", "............", "..o.oooo.o..",
+             "...oooooo...", "..oooooooo..", "gggggggggggg", "............", ".gggggggggg.", "............"],
+    calendar: ["............", "..w......w..", ".wwwwwwwwww.", ".wwwwwwwwww.", ".w........w.", ".w.yy.....w.",
+               ".w.yy.....w.", ".w........w.", ".w........w.", ".wwwwwwwwww.", "............", "............"],
     fog: ["............", "............", "..wwwwwwww..", "............", ".gggggggggg.", "............",
           "..wwwwwwwwww", "............", ".gggggggg...", "............", "............", "............"],
   };
-  const ICON_COLORS = { y: "#ffd25a", w: "#f2f4fa", g: "#aab4c8", b: "#6ab8ff" };
+  const ICON_COLORS = { y: "#ffd25a", w: "#f2f4fa", g: "#aab4c8", b: "#6ab8ff", o: "#ff9a4a" };
   function icon(name) {
     const rows = ICONS[name] || ICONS.cloud;
     let s = '<svg viewBox="0 0 12 12" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">';
@@ -283,7 +294,7 @@
     try {
       const u = "https://api.open-meteo.com/v1/forecast?latitude=" + state.loc.lat + "&longitude=" + state.loc.lon +
         "&current=temperature_2m,weather_code,is_day&hourly=precipitation_probability,weather_code" +
-        "&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&timezone=auto&forecast_days=2";
+        "&daily=temperature_2m_max,temperature_2m_min,weather_code&temperature_unit=fahrenheit&timezone=auto&forecast_days=2";
       const j = await (await fetch(u)).json();
       const c = j.current;
       const [ic, desc] = wxInfo(c.weather_code, c.is_day);
@@ -292,6 +303,7 @@
         temp: Math.round(c.temperature_2m),
         hi: Math.round(j.daily.temperature_2m_max[0]),
         lo: Math.round(j.daily.temperature_2m_min[0]),
+        dayCode: j.daily.weather_code ? j.daily.weather_code[0] : null,
         icon: ic, desc: desc,
         next: upcomingPrecip(j.hourly),
       };
@@ -299,6 +311,7 @@
     } catch (e) {
       try { state.weather = state.weather || JSON.parse(localStorage.getItem("wx") || "null"); } catch (_) { /* ignore */ }
     }
+    state.weatherTried = true;
     renderWeather();
     renderHeadline();
     applyScene();
@@ -344,7 +357,16 @@
     if (state.weatherOverride) return state.weatherOverride;
     const w = state.weather;
     if (!w) return "unknown";
-    const c = w.code;
+    return codeCat(w.code);
+  }
+  // The day's overall weather, used for the morning scene pick.
+  function dayWeatherCat() {
+    if (state.weatherOverride) return state.weatherOverride;
+    const w = state.weather;
+    if (!w) return "unknown";
+    return codeCat(w.dayCode != null ? w.dayCode : w.code);
+  }
+  function codeCat(c) {
     if (c >= 95) return "storm";
     if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "snow";
     if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "rain";
@@ -359,40 +381,105 @@
     return h >>> 0;
   }
 
-  // Pick a scene for this season, weather and time slot.
-  // Scenes tagged for today's weather are 4x as likely, scenes that "avoid"
-  // today's weather are skipped, and fantasy scenes make up about
-  // CFG.fantasyShare of picks. The pick holds steady for a whole slot unless
-  // the season or the weather changes.
-  function chooseScene(season, wcat, slot) {
-    const key = season + "|" + wcat + "|" + slot;
-    if (state.pickKey === key) return state.pick;
-    const have = new Set(state.manifest.scenes || []);
-    const fits = (s) => have.has(s.id) &&
-      (s.seasons.indexOf("all") >= 0 || s.seasons.indexOf(season) >= 0) &&
-      (s.avoid || []).indexOf(wcat) < 0;
-    const cands = CFG.scenes.filter(fits);
-    if (!cands.length) { state.pickKey = key; state.pick = null; return null; }
+  function sceneById(id) { return CFG.scenes.find((s) => s.id === id) || null; }
+  function available(id) { return (state.manifest.scenes || []).indexOf(id) >= 0; }
+  function fitsSeason(s, season) { return s.seasons.indexOf("all") >= 0 || s.seasons.indexOf(season) >= 0; }
+  function dayKey(t) {
+    return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+  }
+  function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
 
+  // Pick a scene for this season and the day's weather. Scenes tagged for
+  // the weather are 4x as likely, scenes that "avoid" it are skipped, and
+  // fantasy scenes make up about CFG.fantasyShare of days.
+  function chooseScene(season, wcat, seedKey, avoidId) {
+    const cands = CFG.scenes.filter((s) => available(s.id) && fitsSeason(s, season) && (s.avoid || []).indexOf(wcat) < 0);
+    if (!cands.length) return null;
     const weight = (s) => ((s.weather || []).indexOf(wcat) >= 0 ? 4 : 1);
     const isF = (s) => s.group === "fantasy";
     const wS = cands.filter((s) => !isF(s)).reduce((a, s) => a + weight(s), 0);
     const wF = cands.filter(isF).reduce((a, s) => a + weight(s), 0);
     const share = CFG.fantasyShare;
     const fScale = wS && wF ? (wS * share / (1 - share)) / wF : 1;
-
     let pool = cands;
-    // Don't show the same scene twice in a row if there is a choice.
-    if (state.pick && cands.length > 1) pool = cands.filter((s) => s.id !== state.pick.id);
+    // Not the same scene as yesterday if there is a choice.
+    if (avoidId && cands.length > 1) pool = cands.filter((s) => s.id !== avoidId);
     const ws = pool.map((s) => weight(s) * (isF(s) ? fScale : 1));
     const total = ws.reduce((a, b) => a + b, 0);
-    let r = (hashStr(key) % 100000) / 100000 * total;
+    let r = (hashStr(seedKey + "|" + season + "|" + wcat) % 100000) / 100000 * total;
     let pick = pool[pool.length - 1];
     for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) { pick = pool[i]; break; } }
-
-    state.pickKey = key;
-    state.pick = pick;
     return pick;
+  }
+
+  // Today's scene. A scene you chose wins for the rest of the day. Otherwise
+  // one is picked in the morning and kept all day, even if the weather turns.
+  function todaysScene(t, season) {
+    const day = dayKey(t);
+    const forced = params.get("scene");
+    if (forced && available(forced)) return sceneById(forced);
+    const pin = readJSON("scenePin");
+    if (pin && pin.date === day && pin.season === season && available(pin.id)) return sceneById(pin.id);
+    const previewing = state.seasonOverride || state.weatherOverride;
+    const auto = readJSON("sceneAuto");
+    if (!previewing && auto && auto.date === day && auto.season === season && available(auto.id)) return sceneById(auto.id);
+    const last = readJSON("sceneLast");
+    const pick = chooseScene(season, dayWeatherCat(), day, last && last.date !== day ? last.id : null);
+    // Wait for the forecast before locking in the day's pick.
+    if (pick && !previewing && (state.weather || state.weatherTried)) {
+      localStorage.setItem("sceneAuto", JSON.stringify({ date: day, season: season, id: pick.id }));
+      localStorage.setItem("sceneLast", JSON.stringify({ date: day, id: pick.id }));
+    }
+    return pick;
+  }
+  function pinScene(id) {
+    const t = now();
+    if (id) localStorage.setItem("scenePin", JSON.stringify({ date: dayKey(t), season: state.season || seasonFor(t), id: id }));
+    else localStorage.removeItem("scenePin");
+    applyScene();
+  }
+  // Scenes for the current season first, then fantasy, then everything else.
+  function sceneOrder() {
+    const season = state.season;
+    const have = CFG.scenes.filter((s) => available(s.id));
+    const inSeason = have.filter((s) => fitsSeason(s, season) && s.group !== "fantasy");
+    const fantasy = have.filter((s) => fitsSeason(s, season) && s.group === "fantasy");
+    const rest = have.filter((s) => inSeason.indexOf(s) < 0 && fantasy.indexOf(s) < 0);
+    return inSeason.concat(fantasy, rest);
+  }
+  function cycleScene(dir) {
+    const list = sceneOrder().filter((s) => fitsSeason(s, state.season));
+    if (!list.length) return;
+    const cur = list.findIndex((s) => s.id === state.currentId);
+    const next = list[(cur + dir + list.length) % list.length];
+    pinScene(next.id);
+    toast(next.name || next.id);
+  }
+
+  // Animations for the scene: its own (or the season's), with weather that
+  // fits the picture. Snowy scenes never get rain, green summer scenes never
+  // get snow, and indoor scenes only show weather through their windows.
+  const OUTDOOR = ["snow", "rain", "leaves", "petals", "fireflies", "sparkle"];
+  function sceneEffects(pick, season, wcat) {
+    const amb = (pick && pick.effects) || CFG.seasons[season].effects || [];
+    const snowy = !!(pick && pick.ground === "snow");
+    const allowRain = !snowy;
+    const allowSnow = !pick || snowy ||
+      ["all", "winter", "christmas", "thanksgiving", "fall", "halloween"].some((x) => pick.seasons.indexOf(x) >= 0);
+    const wet = wcat === "rain" || wcat === "storm";
+    const list = [];
+    amb.forEach((type) => {
+      if (type === "snow" || type === "rain") return;          // weather is added below
+      if (wet && (type === "petals" || type === "fireflies" || type === "sparkle")) return;
+      list.push({ type: type });
+    });
+    if (wcat === "snow" && allowSnow) list.push({ type: "snow" });
+    else if (wet && allowRain) list.push({ type: "rain", count: wcat === "storm" ? 240 : 160 });
+    else if (!wet && wcat !== "snow" && snowy && amb.indexOf("snow") >= 0) list.push({ type: "snow", count: 45 }); // light flurries
+    const indoor = !!(pick && pick.windows);
+    return list
+      .filter((e) => !(indoor && e.type === "sparkle"))
+      .map((e) => (indoor && OUTDOOR.indexOf(e.type) >= 0 ? Object.assign(e, { clip: true }) : e));
   }
 
   function applyScene() {
@@ -407,8 +494,9 @@
     document.documentElement.style.setProperty("--scrim", (0.32 + state.daylight * 0.22).toFixed(2));
 
     const wcat = weatherCat();
-    const slot = Math.floor(t.getTime() / (CFG.sceneRotateMinutes * 60000));
-    const pick = chooseScene(season, wcat, slot);
+    const slot = dayKey(t);
+    const pick = todaysScene(t, season);
+    state.currentId = pick ? pick.id : "";
     const ext = state.manifest.ext || "webp";
     if (pick) {
       const files = pick.single
@@ -421,22 +509,18 @@
       $("art-day").style.opacity = 0;
       $("art-night").style.opacity = 0;
       $("procedural").style.display = "";
-      window.Scene.drawProcedural(procCtx, { season, daylight: state.daylight, golden: state.golden, seed: slot });
+      window.Scene.drawProcedural(procCtx, { season, daylight: state.daylight, golden: state.golden, seed: hashStr(slot) });
     }
     const single = pick && pick.single;
+    // A new scene (or startup) jumps straight to the right light; only the
+    // slow day-to-night drift within a scene fades.
+    $("scene").classList.toggle("instant", !!pick && pick.id !== state.sceneKey);
     $("art-night").style.opacity = pick && !single ? (1 - state.daylight).toFixed(3) : 0;
     $("tint-gold").style.opacity = (state.golden * (single ? 0.4 : 0.9)).toFixed(3);
     $("tint-night").style.opacity = pick ? ((1 - state.daylight) * (single ? 0.1 : 0.18)).toFixed(3) : 0;
 
-    // Effects: the scene's own if it has them, else the season's,
-    // plus whatever is really happening outside.
-    const effects = ((pick && pick.effects) || CFG.seasons[season].effects || []).slice();
-    if (wcat === "snow" && effects.indexOf("snow") < 0) effects.push("snow");
-    if ((wcat === "rain" || wcat === "storm") && !(pick && pick.indoor)) {
-      if (effects.indexOf("rain") < 0) effects.push("rain");
-      ["petals", "fireflies"].forEach((e) => { const i = effects.indexOf(e); if (i >= 0) effects.splice(i, 1); });
-    }
-    fx.set(effects, state.daylight);
+    const effects = sceneEffects(pick, season, wcat);
+    fx.set(effects, state.daylight, pick && pick.windows);
     syncStation();
   }
 
@@ -446,15 +530,17 @@
     let loaded = 0;
     state.pendingKey = key;
     const done = () => {
-      if (++loaded < 2) return;
+      if (++loaded < 2 || state.pendingKey !== key) return;
       art.classList.add("fading");
       setTimeout(() => {
+        if (state.pendingKey !== key) return;
         $("art-day").src = day.src;
         $("art-night").src = night.src;
         $("art-day").style.opacity = 1;
         state.sceneKey = key;
         state.pendingKey = "";
         art.classList.remove("fading");
+        requestAnimationFrame(() => requestAnimationFrame(() => $("scene").classList.remove("instant")));
       }, state.sceneKey ? 1600 : 0);
     };
     day.onload = night.onload = done;
@@ -464,76 +550,81 @@
   }
 
   // ---------- music ----------
+  // SomaFM streams. If one server fails, try the next, then the fallback station.
   const audio = $("audio");
+  const SERVERS = ["ice1", "ice2", "ice4", "ice6"];
   let currentStation = "";
-  let songTimer = null;
+  let serverIdx = 0;
   function stationFor(season) { return (CFG.seasons[season] || {}).station || CFG.fallbackStation; }
-  function streamUrl(id) { return "https://ice1.somafm.com/" + id + "-128-mp3"; }
-
+  function streamUrl(id) { return "https://" + SERVERS[serverIdx] + ".somafm.com/" + id + "-128-mp3"; }
+  function setStation(id) {
+    currentStation = id;
+    serverIdx = 0;
+    audio.src = streamUrl(id);
+    renderMusic();
+  }
   function syncStation() {
     const id = stationFor(state.season);
-    if (id !== currentStation) {
-      currentStation = id;
-      audio.src = streamUrl(id);
-      audio.onerror = () => {
-        if (currentStation !== CFG.fallbackStation) {
-          currentStation = CFG.fallbackStation;
-          audio.src = streamUrl(currentStation);
-          if (state.music && audible()) audio.play().catch(() => {});
-        }
-      };
-      state.song = "";
-      if (state.music && audible()) playMusic();
-      renderNowPlaying();
+    if (id !== currentStation && !(currentStation === CFG.fallbackStation && state.stationFailed === id)) {
+      const wasPlaying = !audio.paused;
+      setStation(id);
+      if (wasPlaying) playMusic();
     }
   }
+  audio.addEventListener("error", () => {
+    if (!audio.getAttribute("src")) return;
+    if (serverIdx < SERVERS.length - 1) {
+      serverIdx++;
+    } else if (currentStation !== CFG.fallbackStation) {
+      state.stationFailed = currentStation;
+      currentStation = CFG.fallbackStation;
+      serverIdx = 0;
+    } else {
+      renderMusic();
+      return; // nothing left to try
+    }
+    audio.src = streamUrl(currentStation);
+    if (state.music) playMusic();
+  });
+  audio.addEventListener("playing", renderMusic);
+  audio.addEventListener("pause", renderMusic);
   function audible() { return !document.hidden; }
   function playMusic() {
-    if (!state.music) return;
+    if (!state.music || !audible()) return;
+    if (!audio.getAttribute("src")) setStation(stationFor(state.season));
     audio.volume = 0;
     const p = audio.play();
-    if (p) p.then(fadeIn).catch(() => {
-      if (isPreview) toast("Press OK or click to start the music");
+    if (p) p.then(() => { state.musicBlocked = false; fadeIn(); renderMusic(); }).catch((e) => {
+      // Browsers block sound until you click or press a key.
+      if (e && e.name === "NotAllowedError") state.musicBlocked = true;
+      renderMusic();
     });
-    fetchSong();
-    clearInterval(songTimer);
-    songTimer = setInterval(fetchSong, 30000);
-    renderNowPlaying();
   }
+  let fadeTimer = null;
   function fadeIn() {
     let v = 0;
-    const id = setInterval(() => { v = Math.min(0.85, v + 0.05); audio.volume = v; if (v >= 0.85) clearInterval(id); }, 120);
+    clearInterval(fadeTimer);
+    fadeTimer = setInterval(() => { v = Math.min(0.85, v + 0.05); audio.volume = v; if (v >= 0.85) clearInterval(fadeTimer); }, 120);
   }
   function stopMusic() {
     audio.pause();
-    clearInterval(songTimer);
-    renderNowPlaying();
+    renderMusic();
   }
-  async function fetchSong() {
-    try {
-      let txt = null;
-      if (host && host.fetchText) txt = host.fetchText("https://somafm.com/songs/" + currentStation + ".json");
-      else txt = await (await fetch("https://somafm.com/songs/" + currentStation + ".json")).text();
-      const j = JSON.parse(txt);
-      const s = j.songs && j.songs[0];
-      state.song = s ? (s.title + (s.artist ? " · " + s.artist : "")) : "";
-    } catch (e) { state.song = ""; }
-    renderNowPlaying();
-  }
-  function renderNowPlaying() {
-    const np = $("nowplaying");
+  function renderMusic() {
+    const el = $("music");
+    if (!el) return;
     const playing = state.music && !audio.paused;
-    np.classList.toggle("on", state.music);
-    np.classList.toggle("paused", !playing);
-    const name = STATIONS[currentStation] || currentStation;
-    $("np-text").innerHTML = "<b>" + esc(name) + "</b>" + (state.song ? "  ·  " + esc(state.song) : "");
-    const mt = document.querySelector(".tile.music");
-    if (mt) {
-      mt.classList.toggle("off", !state.music);
-      mt.querySelector(".label").textContent = state.music ? "Music on" : "Music off";
-    }
+    el.classList.toggle("off", !state.music);
+    el.classList.toggle("paused", !playing);
+    const name = STATIONS[currentStation] || currentStation || "Music";
+    let txt = name;
+    if (!state.music) txt = "Music off";
+    else if (!playing && state.musicBlocked) txt = "Press OK for music";
+    $("music-text").textContent = txt;
   }
-  function toggleMusic() {
+  // The music button: plays if it's on but silent, otherwise switches it on or off.
+  function musicButton() {
+    if (state.music && audio.paused) { playMusic(); return; }
     state.music = !state.music;
     localStorage.setItem("music", state.music ? "on" : "off");
     if (state.music) playMusic(); else stopMusic();
@@ -543,8 +634,8 @@
   const GLYPHS = {
     more: ["............", ".wwww..wwww.", ".wwww..wwww.", ".wwww..wwww.", ".wwww..wwww.", "............",
            "............", ".wwww..wwww.", ".wwww..wwww.", ".wwww..wwww.", ".wwww..wwww.", "............"],
-    music: ["............", "......wwwww.", "....wwwwwww.", "....ww....w.", "....w.....w.", "....w.....w.",
-            "....w.....w.", "....w...www.", "..www..wwww.", ".wwww..wwww.", ".wwww...ww..", "..ww........"],
+    scenes: ["............", ".wwwwwwwwww.", ".w........w.", ".w.....ww.w.", ".w.....ww.w.", ".w...w....w.",
+             ".w..www...w.", ".w.wwwww..w.", ".wwwwwwwwww.", ".wwwwwwwwww.", "............", "............"],
   };
   function glyph(name) {
     const rows = GLYPHS[name];
@@ -558,10 +649,9 @@
   function makeTile(app) {
     const el = document.createElement("div");
     el.className = "tile";
-    el.innerHTML = '<div class="tile-bg"></div><span class="label"></span>';
+    el.innerHTML = '<span class="label"></span>';
     el.querySelector(".label").textContent = app.label;
-    el.querySelector(".tile-bg").style.background =
-      "linear-gradient(135deg, " + (app.color || "#2a3050") + ", rgba(10,12,26,0.4))";
+    el.style.setProperty("--brand", app.color || "#2a3050");
     let banner = "";
     try { banner = host && host.getBanner ? host.getBanner(app.pkg) : ""; } catch (e) { banner = ""; }
     if (banner) {
@@ -584,15 +674,12 @@
     more.innerHTML = '<div class="glyph">' + glyph("more") + '</div><span class="label">More</span>';
     more.addEventListener("click", openMore);
     row.appendChild(more);
-    const music = document.createElement("div");
-    music.className = "tile small music";
-    music.innerHTML = '<div class="glyph">' + glyph("music") + '</div><span class="label">Music on</span>';
-    music.addEventListener("click", toggleMusic);
-    row.appendChild(music);
+    $("music").addEventListener("click", musicButton);
     setFocus(state.focus);
-    renderNowPlaying();
+    renderMusic();
   }
-  function tiles() { return Array.from($("row").children); }
+  // Everything you can move between on the home screen: the apps, then music.
+  function tiles() { return Array.from($("row").children).concat([$("music")]); }
   function setFocus(i) {
     const t = tiles();
     state.focus = Math.max(0, Math.min(t.length - 1, i));
@@ -623,9 +710,23 @@
       { label: "Settings", pkg: "com.android.tv.settings", color: "#3a3f55" },
     ];
   }
-  function openMore() {
+  function openGrid(title, items) {
     const grid = $("more-grid");
     grid.innerHTML = "";
+    items.forEach((el) => grid.appendChild(el));
+    $("more-title").textContent = title;
+    state.moreOpen = true;
+    state.moreFocus = 0;
+    $("more").hidden = false;
+    setMoreFocus(0);
+  }
+  function openMore() {
+    const items = [];
+    const scenes = document.createElement("div");
+    scenes.className = "tile small";
+    scenes.innerHTML = '<div class="glyph">' + glyph("scenes") + '</div><span class="label">Scenes</span>';
+    scenes.addEventListener("click", openScenes);
+    items.push(scenes);
     allApps().forEach((a) => {
       const el = makeTile(a);
       if (a.banner) {
@@ -633,12 +734,32 @@
         img.className = "banner"; img.src = a.banner;
         el.appendChild(img); el.classList.add("has-banner");
       }
-      grid.appendChild(el);
+      items.push(el);
     });
-    state.moreOpen = true;
-    state.moreFocus = 0;
-    $("more").hidden = false;
-    setMoreFocus(0);
+    state.moreView = "apps";
+    openGrid("All apps", items);
+  }
+  // Pick today's scene. "Auto" goes back to the morning pick.
+  function openScenes() {
+    const items = [];
+    const pinned = readJSON("scenePin");
+    const auto = document.createElement("div");
+    auto.className = "tile small" + (pinned && pinned.date === dayKey(now()) ? "" : " current");
+    auto.innerHTML = '<div class="glyph">' + glyph("scenes") + '</div><span class="label">Auto</span>';
+    auto.addEventListener("click", () => { pinScene(null); closeMore(); toast("Scene: picked for today"); });
+    items.push(auto);
+    sceneOrder().forEach((sc) => {
+      const el = document.createElement("div");
+      el.className = "tile scene" + (sc.id === state.currentId ? " current" : "");
+      el.innerHTML = '<img class="banner" alt=""><span class="label"></span>';
+      el.querySelector("img").src = "art/thumbs/" + sc.id + ".webp";
+      el.querySelector(".label").textContent = sc.name || sc.id;
+      if (!fitsSeason(sc, state.season)) el.classList.add("other-season");
+      el.addEventListener("click", () => { pinScene(sc.id); closeMore(); toast(sc.name || sc.id); });
+      items.push(el);
+    });
+    state.moreView = "scenes";
+    openGrid("Scenes", items);
   }
   function closeMore() {
     state.moreOpen = false;
@@ -652,10 +773,23 @@
     t[state.moreFocus].scrollIntoView({ block: "nearest" });
   }
 
+  // ---------- design options ----------
+  // Three looks to compare. Each moves the info lines and restyles the dock.
+  function setLook(n) {
+    state.look = [1, 2, 3].indexOf(n) >= 0 ? n : 1;
+    localStorage.setItem("look", state.look);
+    const st = $("stage");
+    st.classList.remove("look-1", "look-2", "look-3");
+    st.classList.add("look-" + state.look);
+    // Look 3 keeps a greeting headline; the others tuck the info under the weather.
+    (state.look === 3 ? $("headline") : $("clock-block")).appendChild($("info"));
+  }
+
   // ---------- modes + input ----------
   function setMode(m) {
     state.mode = m;
-    $("stage").className = "mode-" + m;
+    $("stage").classList.remove("mode-home", "mode-ambient");
+    $("stage").classList.add("mode-" + m);
     if (m === "ambient") closeMore();
   }
 
@@ -663,13 +797,16 @@
     state.lastInput = Date.now();
     const k = e.key;
     if (isPreview && previewKey(k)) return;
+    // The first key press is what lets a browser start the sound.
+    const onMusic = state.mode === "home" && !state.moreOpen && tiles()[state.focus] === $("music");
+    if (state.music && audio.paused && !(onMusic && (k === "Enter" || k === " "))) playMusic();
     if (state.mode === "ambient") {
       e.preventDefault();
+      // Left/right on the screensaver changes the scene; anything else wakes it.
+      if (k === "ArrowRight" || k === "ArrowLeft") { cycleScene(k === "ArrowRight" ? 1 : -1); return; }
       setMode("home");
-      if (state.music && audio.paused) playMusic();
       return;
     }
-    if (state.music && audio.paused && (k === "Enter" || k === " ")) playMusic();
     if (state.moreOpen) {
       const cols = 5;
       if (k === "ArrowRight") setMoreFocus(state.moreFocus + 1);
@@ -677,7 +814,7 @@
       else if (k === "ArrowDown") setMoreFocus(state.moreFocus + cols);
       else if (k === "ArrowUp") setMoreFocus(state.moreFocus - cols);
       else if (k === "Enter" || k === " ") $("more-grid").children[state.moreFocus].click();
-      else if (k === "Escape" || k === "Backspace" || k === "GoBack") closeMore();
+      else if (k === "Escape" || k === "Backspace" || k === "GoBack") moreBack();
       else return;
       e.preventDefault();
       return;
@@ -694,11 +831,14 @@
       state.lastInput = Date.now();
       if (state.mode === "ambient" && ev !== "mousemove") setMode("home");
     }, { passive: true }));
-  document.addEventListener("click", () => { if (state.music && audio.paused) playMusic(); });
+  document.addEventListener("click", (e) => {
+    if (state.music && audio.paused && !e.target.closest("#music")) playMusic();
+  });
+  function moreBack() { if (state.moreView === "scenes") openMore(); else closeMore(); }
 
   // Hooks the Android app calls.
   window.tvBack = function () {
-    if (state.moreOpen) { closeMore(); return true; }
+    if (state.moreOpen) { moreBack(); return true; }
     if (state.mode === "ambient") { setMode("home"); return true; }
     return true; // Home screen swallows Back.
   };
@@ -753,7 +893,12 @@
       setMode(state.mode === "home" ? "ambient" : "home");
       return true;
     }
-    if (key === "m") { toggleMusic(); return true; }
+    if (key === "m") { musicButton(); return true; }
+    if (key === "l") {
+      setLook(state.look % 3 + 1);
+      toast("Design " + state.look + " of 3");
+      return true;
+    }
     if (key === "w") {
       const ws = [null, "clear", "cloudy", "rain", "storm", "snow", "fog"];
       state.weatherOverride = ws[(ws.indexOf(state.weatherOverride || null) + 1) % ws.length];
@@ -766,6 +911,7 @@
   function showPreviewHelp() {
     const h = $("preview-help");
     h.innerHTML = "<div><b>← →</b>move  <b>Enter</b>open</div><div><b>A</b>idle screen</div>" +
+      "<div><b>L</b>try design 1, 2, 3</div><div><b>A</b>then <b>← →</b>change scene</div>" +
       "<div><b>S</b>change season</div><div><b>W</b>change weather</div><div><b>T</b>change time of day</div><div><b>M</b>music on/off</div>";
     h.hidden = false;
     setTimeout(() => h.classList.add("faded"), 12000);
@@ -779,6 +925,7 @@
 
   async function boot() {
     setMode(state.mode);
+    setLook(state.look);
     buildRow();
     renderClock();
     await loadManifest();
@@ -790,6 +937,7 @@
     renderWeather();
     updateWeather();
     if (isPreview) showPreviewHelp();
+    if (state.music) playMusic();
 
     setInterval(tick, 1000);
     setInterval(() => { applyScene(); renderHeadline(); }, 60000);
