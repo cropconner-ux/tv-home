@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home</title>
 <link rel="stylesheet" href="style.css">
@@ -41,9 +42,7 @@
     <div id="row"></div>
 
     <div id="music" class="paused">
-      <span class="mi eq"><i></i><i></i><i></i><i></i></span>
-      <span class="mi note"></span>
-      <span class="mi record"></span>
+      <span id="music-icon"></span>
       <span id="music-text"></span>
     </div>
   </div>
@@ -57,7 +56,7 @@
   <div id="preview-help" hidden></div>
 </div>
 
-<audio id="audio" preload="none"></audio>
+<audio id="audio" preload="none" referrerpolicy="no-referrer"></audio>
 
 <script src="config.js"></script>
 <script src="scene.js"></script>

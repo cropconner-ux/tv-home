@@ -225,11 +225,42 @@
     7: ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."],
     8: [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."],
     9: [".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."],
+    A: [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+    B: ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
+    C: [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."],
+    D: ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
+    E: ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
+    F: ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
+    G: [".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".###."],
+    H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+    I: [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."],
+    J: ["..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."],
+    K: ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"],
+    L: ["#....", "#....", "#....", "#....", "#....", "#....", "#####"],
+    M: ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"],
+    N: ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"],
+    O: [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+    P: ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."],
+    Q: [".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"],
+    R: ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+    S: [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
+    T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+    U: ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+    V: ["#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
+    W: ["#...#", "#...#", "#...#", "#.#.#", "#.#.#", "##.##", "#...#"],
+    X: ["#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"],
+    Y: ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
+    Z: ["#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"],
+    h: ["#....", "#....", "#.##.", "##..#", "#...#", "#...#", "#...#"],
+    m: [".....", ".....", "##.#.", "#.#.#", "#.#.#", "#.#.#", "#.#.#"],
+    "+": [".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."],
+    "-": [".....", ".....", ".....", "#####", ".....", ".....", "....."],
   };
   function pixelDigits(str, cell) {
     const C = cell || 20; // one pixel = 20 screen px on the clock
     let x = 0, rects = "", colon = "";
     for (const ch of str) {
+      if (ch === " ") { x += 3; continue; }
       if (ch === ":") {
         colon = '<g class="colon"><rect x="' + (x * C) + '" y="' + (2 * C) + '" width="' + C + '" height="' + C + '"/>' +
           '<rect x="' + (x * C) + '" y="' + (4 * C) + '" width="' + C + '" height="' + C + '"/></g>';
@@ -243,21 +274,23 @@
       });
       x += 6;
     }
-    const w = (x - 1) * C;
+    const w = Math.max(1, (x - 1) * C);
     return '<svg class="digits' + (cell ? " small" : "") + '" width="' + w + '" height="' + 7 * C + '" viewBox="0 0 ' + w + " " + 7 * C +
       '" shape-rendering="crispEdges">' + rects + colon + "</svg>";
   }
   // Swap the numbers in a bit of text for the same pixel digits as the clock.
   function pixelNums(html, cell) {
-    return html.replace(/(>|^)([^<]*)/g, (m, a, text) => a + text.replace(/\d+(:\d\d)?/g, (n) => pixelDigits(n, cell)));
+    return html.replace(/(>|^)([^<]*)/g, (m, a, text) => a + text.replace(/[+-]?\d+(:\d\d)?( ?(AM|PM)|h|m\b)?/g, (n) => pixelDigits(n, cell)));
   }
-  let lastClock = "";
+  let lastClock = "", lastDate = "";
   function renderClock() {
     const t = now();
     const hm = fmtTime(t);
     if (hm !== lastClock) { $("time").innerHTML = pixelDigits(hm); lastClock = hm; }
-    $("ampm").textContent = t.getHours() < 12 ? "AM" : "PM";
-    $("date").innerHTML = DAYS[t.getDay()] + "  " + MONTHS[t.getMonth()] + " " + pixelDigits(String(t.getDate()), 3.4);
+    const ap = t.getHours() < 12 ? "AM" : "PM";
+    if ($("ampm").dataset.v !== ap) { $("ampm").innerHTML = pixelDigits(ap, 6); $("ampm").dataset.v = ap; }
+    const date = (DAYS[t.getDay()] + " " + MONTHS[t.getMonth()] + " " + t.getDate()).toUpperCase();
+    if (date !== lastDate) { $("date").innerHTML = pixelDigits(date.split("").join(""), 4); lastDate = date; }
   }
 
   function greeting(t) {
@@ -299,8 +332,8 @@
       const y = sunTimes(new Date(t.getTime() - 86400000), lat, lon);
       const len = (state.sun.set - state.sun.rise) / 60000, diff = Math.round(len - (y.set - y.rise) / 60000);
       const hm = Math.floor(len / 60) + "h " + Math.round(len % 60) + "m";
-      const trend = diff > 0 ? ", <b class=\"hl\">+" + diff + " min</b>" : diff < 0 ? ", " + diff + " min" : "";
-      segs.push(["daylight", "Daylight <b>" + hm + "</b>" + trend]);
+      const trend = diff > 0 ? "  <b class=\"hl\">+" + diff + "m</b>" : diff < 0 ? "  " + diff + "m" : "";
+      segs.push(["sun", "Daylight <b>" + hm + "</b>" + trend]);
     }
     $("info").innerHTML = segs.map((s) =>
       '<span class="seg"><span class="ic">' + icon(s[0]) + "</span><span>" + pixelNums(s[1], 3) + "</span></span>").join("");
@@ -500,7 +533,9 @@
   // the weather are 4x as likely, scenes that "avoid" it are skipped, and
   // fantasy scenes make up about CFG.fantasyShare of days.
   function chooseScene(season, wcat, seedKey, avoidId) {
-    const cands = CFG.scenes.filter((s) => available(s.id) && fitsSeason(s, season) && (s.avoid || []).indexOf(wcat) < 0);
+    let cands = CFG.scenes.filter((s) => available(s.id) && fitsSeason(s, season) && (s.avoid || []).indexOf(wcat) < 0);
+    // If every scene for the season would clash with the weather, use them anyway.
+    if (!cands.length) cands = CFG.scenes.filter((s) => available(s.id) && fitsSeason(s, season));
     if (!cands.length) return null;
     const weight = (s) => ((s.weather || []).indexOf(wcat) >= 0 ? 4 : 1);
     const isF = (s) => s.group === "fantasy";
@@ -566,17 +601,25 @@
   // Animations for the scene: its own (or the season's), with weather that
   // fits the picture. Snowy scenes never get rain, green summer scenes never
   // get snow, and indoor scenes only show weather through their windows.
-  const OUTDOOR = ["snow", "rain", "leaves", "petals", "fireflies", "sparkle"];
+  const OUTDOOR = ["snow", "rain", "leaves", "petals", "fireflies", "sparkle", "mist", "birds", "bats"];
+  // Scene details that only make sense in fair weather.
+  const FAIR_ONLY = ["birds", "fireflies", "petals", "bats"];
   function sceneEffects(pick, season, wcat) {
-    const room = (pick && pick.room) || [];
+    const wet = wcat === "rain" || wcat === "storm";
+    const bad = wet || wcat === "snow";
+    const details = ((pick && pick.details) || []).filter((d) => {
+      if (bad && FAIR_ONLY.indexOf(d.type) >= 0) return false;
+      if (d.type === "birds" && wcat === "fog") return false;
+      if (d.type === "shimmer" && d.when === "day" && wcat !== "clear") return false; // sun glints need sun
+      return true;
+    });
     // Rooms: no weather at all. Their own little details instead.
-    if (pick && pick.indoor) return (pick.effects || []).map((type) => ({ type: type })).concat(room);
+    if (pick && pick.indoor) return (pick.effects || []).map((type) => ({ type: type })).concat(details);
     const amb = (pick && pick.effects) || CFG.seasons[season].effects || [];
     const snowy = !!(pick && pick.ground === "snow");
     const allowRain = !snowy;
     const allowSnow = !pick || snowy ||
       ["all", "winter", "christmas", "thanksgiving", "fall", "halloween"].some((x) => pick.seasons.indexOf(x) >= 0);
-    const wet = wcat === "rain" || wcat === "storm";
     const list = [];
     amb.forEach((type) => {
       if (type === "snow" || type === "rain") return;          // weather is added below
@@ -585,26 +628,40 @@
     });
     if (wcat === "snow" && allowSnow) list.push({ type: "snow" });
     else if (wet && allowRain) list.push({ type: "rain", count: wcat === "storm" ? 240 : 160 });
-    else if (!wet && wcat !== "snow" && snowy && amb.indexOf("snow") >= 0) list.push({ type: "snow", count: 45 }); // light flurries
+    else if (wcat === "cloudy" && snowy && amb.indexOf("snow") >= 0) list.push({ type: "snow", count: 45 }); // light flurries from gray skies
+    if (wcat === "fog" && !details.some((d) => d.type === "mist")) list.push({ type: "mist", rect: [0, 560, 1920, 520], count: 7 });
+    if (wcat === "storm" && !details.some((d) => d.type === "lightning")) list.push({ type: "lightning" });
     // A porch: weather only past the railing and roof.
     const open = !!(pick && pick.windows);
-    return list
-      .map((e) => (open && OUTDOOR.indexOf(e.type) >= 0 ? Object.assign(e, { clip: true }) : e))
-      .concat(room);
+    return list.concat(details)
+      .map((e) => (open && OUTDOOR.indexOf(e.type) >= 0 ? Object.assign({}, e, { clip: true }) : e));
   }
 
-  // Which decoration the app tiles wear, to match the scene and weather.
+  // Which decoration the app tiles wear. Each scene has a few that fit,
+  // and the day picks one, so it varies without clashing.
+  function decoChoices(pick, season, wcat, night) {
+    if (pick && pick.deco) return [].concat(pick.deco);
+    if (wcat === "rain" || wcat === "storm") return ["rain"];
+    const indoor = pick && pick.indoor, snowy = pick && pick.ground === "snow";
+    if (pick && pick.group === "fantasy") return season === "halloween" ? ["web", "runes"] : snowy ? ["snow", "runes"] : ["runes", "ivy"];
+    if (season === "christmas") return indoor ? ["lights", "frost"] : ["lights", "snow", "icicles"];
+    if (snowy || season === "winter") return indoor ? ["frost"] : ["snow", "icicles", "frost"];
+    if (season === "halloween") return ["web", "pumpkins"];
+    if (season === "thanksgiving") return ["leaves", "pumpkins"];
+    if (season === "fall") return ["leaves"];
+    if (season === "spring") return ["blossoms", "vines"];
+    if (season === "summer") {
+      const water = pick && /beach|lake|harbor/i.test(pick.name || "");
+      if (night) return ["fireflies"];
+      return water ? ["shine"] : ["vines", "shine"];
+    }
+    return ["none"];
+  }
   function decoTheme(pick, season, wcat) {
     if (state.decoOverride) return state.decoOverride;
-    if (pick && pick.deco) return pick.deco;
-    if (wcat === "rain" || wcat === "storm") return "rain";
-    if (season === "christmas") return "lights";
-    if (pick && pick.ground === "snow") return pick.indoor ? "frost" : "snow";
-    if (season === "halloween") return "web";
-    if (season === "fall" || season === "thanksgiving") return "leaves";
-    if (pick && pick.group === "fantasy") return "runes";
-    if (season === "spring" || season === "summer") return "vines";
-    return season === "winter" ? "frost" : "none";
+    if (pick && pick.seasons && pick.seasons.length && !pick.seasons.includes("all") && !pick.seasons.includes(season)) season = pick.seasons[0];
+    const list = decoChoices(pick, season, wcat, state.daylight < 0.3);
+    return list[hashStr(dayKey(now()) + (pick ? pick.id : "")) % list.length];
   }
   function applyDeco() {
     const theme = state.deco || "none";
@@ -656,7 +713,8 @@
     $("tint-night").style.opacity = pick ? ((1 - state.daylight) * (single ? 0.1 : 0.18)).toFixed(3) : 0;
 
     const effects = sceneEffects(pick, season, wcat);
-    fx.set(effects, state.daylight, pick && pick.windows);
+    fx.set(effects, pick && pick.single ? 0 : state.daylight, pick && pick.windows); // fantasy art is always night
+    if (state.debug) window.__tv = { sceneEffects: sceneEffects, CFG: CFG };
     state.deco = decoTheme(pick, season, wcat);
     applyDeco();
     syncStation();
@@ -698,6 +756,7 @@
   function setStation(id) {
     currentStation = id;
     serverIdx = 0;
+    fails = 0;
     audio.src = streamUrl(id);
     renderMusic();
   }
@@ -709,21 +768,38 @@
       if (wasPlaying) playMusic();
     }
   }
+  // When a stream fails: wait a little, try the next server, and keep going.
+  // After two full rounds on a seasonal station, fall back to the everyday one.
+  let fails = 0, retryTimer = null;
+  const musicLog = [];
+  function logMusic(msg) {
+    const t = new Date();
+    musicLog.push(t.toTimeString().slice(0, 8) + " " + msg);
+    if (musicLog.length > 6) musicLog.shift();
+  }
   audio.addEventListener("error", () => {
     if (!audio.getAttribute("src")) return;
-    if (serverIdx < SERVERS.length - 1) {
-      serverIdx++;
-    } else if (currentStation !== CFG.fallbackStation) {
+    logMusic("error " + (audio.error ? audio.error.code : "?") + " on " + SERVERS[serverIdx]);
+    fails++;
+    serverIdx = (serverIdx + 1) % SERVERS.length;
+    if (fails >= SERVERS.length * 2 && currentStation !== CFG.fallbackStation) {
       state.stationFailed = currentStation;
       currentStation = CFG.fallbackStation;
-      serverIdx = 0;
-    } else {
-      renderMusic();
-      return; // nothing left to try
+      fails = 0;
+      logMusic("switching to " + currentStation);
     }
-    audio.src = streamUrl(currentStation);
-    if (state.music) playMusic();
+    renderMusic();
+    clearTimeout(retryTimer);
+    const wait = Math.min(60000, 1500 * Math.pow(2, Math.min(5, fails)));
+    retryTimer = setTimeout(() => {
+      if (!state.music) return;
+      audio.src = streamUrl(currentStation);
+      logMusic("trying " + SERVERS[serverIdx]);
+      playMusic();
+    }, wait);
   });
+  audio.addEventListener("playing", () => { fails = 0; logMusic("playing on " + SERVERS[serverIdx]); });
+  audio.addEventListener("stalled", () => logMusic("stalled"));
   audio.addEventListener("playing", renderMusic);
   audio.addEventListener("pause", renderMusic);
   function audible() { return !document.hidden; }
@@ -944,7 +1020,15 @@
     st.classList.add(prefix + value);
   }
   const INFO_STYLES = ["line", "card", "bar"];
-  const MUSIC_STYLES = [1, 2, 3];
+  const MUSIC_STYLES = [1, 2, 3, 4];
+  // The music button's icon. All are equalizer bars that dance while music plays.
+  function musicIcon(n) {
+    const bars = (k, cls) => '<span class="eq ' + (cls || "") + '">' + "<i></i>".repeat(k) + "</span>";
+    if (n === 2) return bars(7, "wave");
+    if (n === 3) return bars(4) + '<span class="floatnote">' + icon("note") + "</span>";
+    if (n === 4) return bars(5, "leds");
+    return bars(4);
+  }
   function setInfoStyle(v) {
     state.infoStyle = INFO_STYLES.indexOf(v) >= 0 ? v : "line";
     localStorage.setItem("infoStyle", state.infoStyle);
@@ -954,6 +1038,7 @@
     state.musicStyle = MUSIC_STYLES.indexOf(+v) >= 0 ? +v : 1;
     localStorage.setItem("musicStyle", state.musicStyle);
     setStageOption("music-", state.musicStyle, MUSIC_STYLES);
+    $("music-icon").innerHTML = musicIcon(state.musicStyle);
   }
   function setLook(n) {
     state.look = [1, 2, 3].indexOf(n) >= 0 ? n : 1;
@@ -998,8 +1083,11 @@
       e.preventDefault();
       return;
     }
+    const last = tiles().length - 1;
     if (k === "ArrowRight") setFocus(state.focus + 1);
     else if (k === "ArrowLeft") setFocus(state.focus - 1);
+    else if (k === "ArrowUp" && state.focus !== last) { state.rowFocus = state.focus; setFocus(last); }
+    else if (k === "ArrowDown" && state.focus === last) setFocus(state.rowFocus || 0);
     else if (k === "Enter" || k === " ") tiles()[state.focus].click();
     else return;
     e.preventDefault();
@@ -1090,8 +1178,8 @@
       return true;
     }
     if (key === "n") {
-      setMusicStyle(state.musicStyle % 3 + 1);
-      toast("Music button " + state.musicStyle + " of 3");
+      setMusicStyle(state.musicStyle % 4 + 1);
+      toast("Music button " + state.musicStyle + " of 4");
       return true;
     }
     if (key === "w") {
@@ -1105,7 +1193,7 @@
   }
   function showPreviewHelp() {
     const h = $("preview-help");
-    h.innerHTML = "<div><b>← →</b>move  <b>Enter</b>open</div><div><b>A</b>idle screen</div>" +
+    h.innerHTML = "<div><b>← →</b>move  <b>Enter</b>open</div><div><b>↑</b>music button</div><div><b>A</b>idle screen</div>" +
       "<div><b>L</b>try design 1, 2, 3</div><div><b>I</b>info style</div><div><b>N</b>music button style</div><div><b>D</b>tile decoration</div><div><b>A</b>then <b>← →</b>change scene</div>" +
       "<div><b>S</b>change season</div><div><b>W</b>change weather</div><div><b>T</b>change time of day</div><div><b>M</b>music on/off</div>";
     h.hidden = false;
@@ -1120,7 +1208,8 @@
     const err = audio.error ? " error " + audio.error.code : "";
     d.textContent = "music: " + (state.music ? "on" : "off") + (unlocked ? "" : " (waiting for a click)") +
       " | " + (audio.paused ? "paused" : "playing") + (audio.muted ? " muted" : "") + err +
-      " | ready " + audio.readyState + " | " + (audio.currentSrc || audio.src || "no stream");
+      " | ready " + audio.readyState + " | " + (audio.currentSrc || audio.src || "no stream") +
+      (musicLog.length ? "\n" + musicLog.join("\n") : "");
   }
   function tick() {
     if (state.debug) renderDebug();
@@ -1133,8 +1222,6 @@
     setLook(state.look);
     setInfoStyle(state.infoStyle);
     setMusicStyle(state.musicStyle);
-    document.querySelector("#music .note").innerHTML = icon("note");
-    document.querySelector("#music .record").innerHTML = icon("record");
     buildRow();
     renderClock();
     await loadManifest();

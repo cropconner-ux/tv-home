@@ -120,7 +120,8 @@ html, body {
 }
 .digits { display: block; fill: var(--ink); filter: drop-shadow(0 7px 0 rgba(0, 0, 0, 0.35)) drop-shadow(0 0 30px rgba(0, 0, 0, 0.35)); }
 .digits.small { display: inline-block; vertical-align: baseline; fill: currentColor; filter: none; margin: 0 1px; }
-#date .digits.small { margin-left: 6px; }
+#date .digits.small { margin: 0; fill: var(--ink-dim); }
+#ampm .digits.small { fill: var(--ink-dim); }
 .colon { animation: blink 2s steps(1) infinite; }
 .digits.small .colon { animation: none; }
 @keyframes blink { 50% { opacity: 0.35; } }
@@ -279,6 +280,11 @@ html, body {
 @keyframes drip { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(var(--fall)); opacity: 0; } }
 .deco-web .spider { animation: dangle 6s ease-in-out infinite; }
 @keyframes dangle { 50% { transform: translateY(2px); } }
+.deco-icicles .drop { animation: drip 6s ease-in infinite; }
+.deco-fireflies .fly { animation: fly 3s ease-in-out infinite; }
+@keyframes fly { 0%, 100% { opacity: 0.15; transform: translate(0, 0); } 50% { opacity: 1; transform: translate(1px, -1px); } }
+.deco-shine .sweep { animation: sweep 9s ease-in-out infinite; opacity: 0; }
+@keyframes sweep { 0%, 70% { transform: translateX(-6px); opacity: 0; } 75% { opacity: 1; } 95% { opacity: 1; } 100% { transform: translateX(var(--sweep)); opacity: 0; } }
 .deco-runes .glowy { animation: glowy 3s ease-in-out infinite; filter: drop-shadow(0 0 2px #ffd88a); }
 @keyframes glowy { 50% { opacity: 0.55; } }
 .tile .tile-bg { display: none; }
@@ -333,11 +339,11 @@ html, body {
 
 /* ---------- Music button ----------
    Just an icon. Selecting it slides out the station name.
-   Three styles (preview key N): 1 bars, 2 note, 3 spinning record. */
+   Four styles (preview key N), all equalizer bars: 1 classic, 2 wave, 3 bars with a floating note, 4 LED blocks. */
 #music {
   position: absolute;
   right: 112px;
-  bottom: 300px;
+  top: 72px;
   height: 64px;
   min-width: 64px;
   display: flex;
@@ -357,10 +363,8 @@ html, body {
   cursor: pointer;
   transition: bottom 1.2s var(--ease), opacity 0.6s, border-color 0.25s, background 0.25s, transform 0.25s;
 }
-.mode-ambient #music { bottom: 90px; opacity: 0.6; }
-#music .mi { display: none; }
-.music-1 #music .eq, .music-2 #music .note, .music-3 #music .record { display: inline-flex; }
-#music .note svg, #music .record svg { width: 34px; height: 34px; display: block; image-rendering: pixelated; }
+.mode-ambient #music { opacity: 0.6; }
+#music-icon { display: inline-flex; align-items: center; position: relative; }
 #music-text {
   max-width: 0;
   overflow: hidden;
@@ -376,11 +380,11 @@ html, body {
 #music.focused #music-text { max-width: 400px; opacity: 1; margin-left: 14px; }
 
 /* Waiting for a click, paused or off: still and dim. */
-#music.waiting .mi, #music.off .mi { opacity: 0.45; }
+#music.waiting #music-icon, #music.off #music-icon { opacity: 0.45; }
 #music.off { opacity: 0.6; }
 #music.off .eq i { height: 4px !important; animation: none; }
 
-.eq { gap: 4px; align-items: flex-end; height: 24px; }
+.eq { display: inline-flex; gap: 4px; align-items: flex-end; height: 24px; }
 .eq i {
   display: block;
   width: 5px;
@@ -393,17 +397,38 @@ html, body {
 @keyframes eq { 0% { height: 5px; } 25% { height: 24px; } 50% { height: 12px; } 75% { height: 19px; } 100% { height: 5px; } }
 #music.paused .eq i { animation-play-state: paused; }
 
-.note { animation: bob 1.2s steps(2) infinite; }
-@keyframes bob { 50% { transform: translateY(-4px) rotate(-6deg); } }
-#music.paused .note { animation-play-state: paused; }
+/* Style 2: a wave rolling through seven thin bars. */
+.eq.wave { gap: 3px; }
+.eq.wave i { width: 3px; animation: wave 1.4s ease-in-out infinite; }
+.eq.wave i:nth-child(1) { animation-delay: 0s; }
+.eq.wave i:nth-child(2) { animation-delay: -0.2s; }
+.eq.wave i:nth-child(3) { animation-delay: -0.4s; }
+.eq.wave i:nth-child(4) { animation-delay: -0.6s; }
+.eq.wave i:nth-child(5) { animation-delay: -0.8s; }
+.eq.wave i:nth-child(6) { animation-delay: -1.0s; }
+.eq.wave i:nth-child(7) { animation-delay: -1.2s; }
+@keyframes wave { 0%, 100% { height: 5px; } 50% { height: 24px; } }
 
-.record { animation: spin 2.4s steps(12) infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-#music.paused .record { animation-play-state: paused; }
+/* Style 3: bars, with a little note floating up now and then. */
+.floatnote { position: absolute; left: 6px; top: -6px; width: 18px; height: 18px; opacity: 0; animation: floatnote 4s ease-out infinite; }
+.floatnote svg { width: 18px; height: 18px; display: block; image-rendering: pixelated; }
+@keyframes floatnote { 0%, 55% { opacity: 0; transform: translate(0, 0); } 65% { opacity: 0.9; } 100% { opacity: 0; transform: translate(10px, -34px); } }
+#music.paused .floatnote { animation: none; opacity: 0; }
 
-.look-2 #music { bottom: 236px; }
-.look-3 #music { top: 72px; bottom: auto; right: 96px; }
-.look-3.mode-ambient #music { top: 72px; bottom: auto; }
+/* Style 4: chunky LED blocks, like an old stereo. */
+.eq.leds { gap: 3px; }
+.eq.leds i {
+  width: 6px;
+  background: repeating-linear-gradient(to top, var(--accent) 0 4px, transparent 4px 6px);
+  animation: leds 1.2s steps(1) infinite;
+}
+.eq.leds i:nth-child(2) { animation-delay: -0.35s; }
+.eq.leds i:nth-child(3) { animation-delay: -0.8s; }
+.eq.leds i:nth-child(4) { animation-delay: -0.15s; }
+.eq.leds i:nth-child(5) { animation-delay: -0.6s; }
+@keyframes leds { 0% { height: 6px; } 20% { height: 22px; } 40% { height: 12px; } 60% { height: 24px; } 80% { height: 16px; } }
+
+.look-3 #music { right: 96px; }
 
 /* ---------- More apps ---------- */
 #more {
@@ -460,7 +485,7 @@ html, body {
 #preview-help {
   position: absolute;
   right: 40px;
-  top: 40px;
+  top: 160px;
   padding: 20px 26px;
   border-radius: 16px;
   background: rgba(10, 12, 26, 0.85);
@@ -478,4 +503,6 @@ html, body {
   padding: 8px 14px; border-radius: 10px;
   background: rgba(0, 0, 0, 0.75); color: #9f9;
   font: 18px monospace;
+  white-space: pre;
 }
+#date .digits.small, #ampm .digits.small { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.35)); }

@@ -101,7 +101,7 @@
     },
     web(w, h, R) {
       let s = "";
-      const cx = PADX + w - 1, cy = PADT, L = Math.min(14, h * 0.45);
+      const cx = PADX + w - 1, cy = PADT, L = Math.min(11, w * 0.28, h * 0.4);
       const col = "#ffffff";
       const angs = [0.5, 0.75, 1.0, 1.25].map((a) => a * Math.PI);
       angs.forEach((a) => {
@@ -113,7 +113,8 @@
         }
       });
       // A little spider on a thread.
-      const sx = PADX + Math.floor(w * (0.2 + R() * 0.3)), drop = 4 + Math.floor(R() * 6);
+      if (w < 35) return s; // small tile: just the web
+      const sx = PADX + Math.floor(w * (0.2 + R() * 0.3)), drop = 3 + Math.floor(R() * 4);
       for (let j = 0; j < drop; j++) s += px(sx, PADT + j, col, ' opacity="0.3"');
       s += '<g class="spider">' + px(sx, PADT + drop, "#1a1a22") + px(sx - 1, PADT + drop + 1, "#1a1a22") +
         px(sx, PADT + drop + 1, "#1a1a22") + px(sx + 1, PADT + drop + 1, "#1a1a22") + "</g>";
@@ -133,6 +134,86 @@
         const dur = (3.5 + R() * 3).toFixed(2), delay = (-R() * 6).toFixed(2);
         s += '<g class="drip" style="--fall:' + h + "px;animation-duration:" + dur + "s;animation-delay:" + delay + 's">' +
           px(x, PADT, "#eef6ff", ' opacity="0.85"') + px(x, PADT - 1, "#dbeaff", ' opacity="0.45"') + px(x, PADT - 2, "#dbeaff", ' opacity="0.2"') + "</g>";
+      }
+      return s;
+    },
+    icicles(w, h, R) {
+      let s = "";
+      for (let x = 0; x < w; x++) s += px(PADX + x, PADT - 1, "#eef4ff") + px(PADX + x, PADT, "#c4d3ec");
+      for (let x = 2; x < w - 2; x += 2 + Math.floor(R() * 3)) {
+        const len = 1 + Math.floor(R() * 5);
+        for (let k = 1; k <= len; k++) s += px(PADX + x, PADT + k, k === len ? "#ffffff" : "#cfe0f8", ' opacity="' + (0.95 - k * 0.08).toFixed(2) + '"');
+        if (len >= 4 && R() < 0.5) s += '<g class="drop" style="--fall:' + (h - len) + 'px;animation-delay:' + (-R() * 6).toFixed(2) + 's">' + px(PADX + x, PADT + len + 1, "#dbeaff", ' opacity="0.8"') + "</g>";
+      }
+      return s;
+    },
+    pumpkins(w, h, R) {
+      // One little pumpkin sitting on the tile, sometimes two.
+      let s = "";
+      const n = w > 40 && R() < 0.5 ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const x = PADX + Math.floor((0.15 + R() * 0.7) * (w - 6)), y = PADT - 4;
+        const body = ["..oooo..", ".oOooOo.", "oOooooOo", "oOooooOo", ".oOooOo."];
+        s += px(x + 3, y - 1, "#5a7a2a") + px(x + 4, y - 2, "#5a7a2a");
+        body.forEach((row, ry) => row.split("").forEach((c, rx) => {
+          if (c === "o") s += px(x + rx - 1, y + ry, "#e8862a");
+          if (c === "O") s += px(x + rx - 1, y + ry, "#c8601e");
+        }));
+      }
+      return s;
+    },
+    blossoms(w, h, R) {
+      // A flowering branch along the top, a petal or two resting on the glass.
+      let s = "";
+      const fromLeft = R() < 0.5, run = Math.floor(w * (0.4 + R() * 0.3));
+      let y = 0;
+      for (let i = 0; i < run; i++) {
+        const x = fromLeft ? i : w - 1 - i;
+        if (R() < 0.2) y = Math.max(-1, Math.min(1, y + (R() < 0.5 ? -1 : 1)));
+        s += px(PADX + x, PADT + y, "#6a4a3a");
+        if (R() < 0.45) {
+          const c = R() < 0.6 ? "#f7b6cf" : "#fde2ec", dy = R() < 0.5 ? -1 : 1;
+          s += px(PADX + x, PADT + y + dy, c) + (R() < 0.5 ? px(PADX + x + 1, PADT + y + dy, c) : "");
+        }
+      }
+      for (let k = 0; k < 2; k++) s += px(PADX + 3 + Math.floor(R() * (w - 6)), PADT + 4 + Math.floor(R() * (h - 8)), "#f7b6cf", ' opacity="0.8"');
+      return s;
+    },
+    fireflies(w, h, R) {
+      let s = "";
+      const n = 3 + Math.floor(R() * 3);
+      for (let i = 0; i < n; i++) {
+        const x = PADX - 1 + Math.floor(R() * (w + 2)), y = R() < 0.5 ? PADT - 2 - Math.floor(R() * 2) : PADT + h - 1 + Math.floor(R() * 3);
+        s += '<g class="fly" style="animation-delay:' + (-R() * 4).toFixed(2) + 's;animation-duration:' + (2.5 + R() * 2.5).toFixed(2) + 's">' +
+          px(x, y, "#f0ff9a") + px(x - 1, y, "#d8ff60", ' opacity="0.35"') + px(x + 1, y, "#d8ff60", ' opacity="0.35"') +
+          px(x, y - 1, "#d8ff60", ' opacity="0.35"') + px(x, y + 1, "#d8ff60", ' opacity="0.35"') + "</g>";
+      }
+      return s;
+    },
+    shine(w, h) {
+      // A soft streak of sunlight that sweeps across the glass now and then.
+      let s = "";
+      for (let k = 0; k < 4; k++) {
+        for (let y = 0; y < h; y++) s += px(PADX + k + Math.floor(y * 0.6), PADT + y, "#ffffff", ' opacity="' + (k === 1 || k === 2 ? 0.22 : 0.1) + '"');
+      }
+      const id = "clip" + Math.floor(Math.random() * 1e9);
+      return '<defs><clipPath id="' + id + '"><rect x="' + PADX + '" y="' + PADT + '" width="' + w + '" height="' + h + '" rx="4"/></clipPath></defs>' +
+        '<g clip-path="url(#' + id + ')"><g class="sweep" style="--sweep:' + (w + 10) + 'px">' + s + "</g></g>";
+    },
+    ivy(w, h, R) {
+      let s = "";
+      const side = R() < 0.5 ? 0 : w - 1, dir = side ? -1 : 1;
+      let x = side;
+      const len = Math.floor(h * (0.5 + R() * 0.4));
+      for (let y = 0; y < len; y++) {
+        if (R() < 0.3) x = Math.max(0, Math.min(w - 1, x + (R() < 0.6 ? dir : -dir)));
+        s += px(PADX + x, PADT + y, "#3f6a34");
+        if (y % 3 === 1) s += px(PADX + x + dir, PADT + y, "#6aa858") + px(PADX + x + dir, PADT + y - 1, "#6aa858");
+        if (y % 7 === 4) s += px(PADX + x - dir, PADT + y, "#e8c46a");
+      }
+      for (let i = 0; i < w * 0.3; i++) {
+        s += px(PADX + side + dir * i, PADT, "#3f6a34");
+        if (i % 3 === 2) s += px(PADX + side + dir * i, PADT - 1, "#6aa858");
       }
       return s;
     },

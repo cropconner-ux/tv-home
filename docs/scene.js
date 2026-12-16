@@ -233,7 +233,8 @@
     this.key = key;
     this.windows = windows || null;
     this.parts = [];
-    const counts = { snow: 140, rain: 160, leaves: 26, petals: 34, fireflies: 28, sparkle: 26, embers: 34, runes: 18, dust: 26 };
+    const counts = { snow: 140, rain: 160, leaves: 26, petals: 34, fireflies: 28, sparkle: 26, embers: 34, runes: 18, dust: 26,
+      birds: 2, bats: 4, shimmer: 22, mist: 6, lightning: 1 };
     // Point effects (steam, smoke, glow) get their count per point in "at".
     const perPoint = { steam: 9, smoke: 14, glow: 1 };
     list.forEach((item) => {
@@ -275,6 +276,37 @@
         break;
       case "petals": p.vy = 6 + R() * 8; p.vx = 8 + R() * 8; p.sway = 8; p.color = R() < 0.5 ? "#f7b6cf" : "#fde2ec"; break;
       case "fireflies": p.y = H * 0.45 + R() * H * 0.55; p.vx = 0; p.vy = 0; p.phase = R() * 6.28; break;
+      case "birds": {
+        // A small flock crossing the sky, then a pause before the next.
+        const r = rect || [0, 0, W, H * 0.4];
+        p.dir = R() < 0.5 ? 1 : -1;
+        p.x = p.dir > 0 ? r[0] - 10 : r[0] + r[2] + 10;
+        p.y = r[1] + R() * r[3] * 0.8;
+        p.vx = p.dir * (9 + R() * 6);
+        p.wait = anywhere ? R() * 20 : 8 + R() * 25;
+        p.n = 3 + Math.floor(R() * 4);
+        p.vee = src && src.vee;
+        p.color = (src && src.color) || "40,38,48";
+        break;
+      }
+      case "bats": {
+        const r = rect || [0, 0, W, H * 0.5];
+        p.x = r[0] + R() * r[2]; p.y = r[1] + R() * r[3];
+        p.vx = (R() < 0.5 ? -1 : 1) * (10 + R() * 8); p.phase = R() * 6.28; p.wait = anywhere ? R() * 8 : 4 + R() * 14;
+        break;
+      }
+      case "shimmer":
+        if (rect) { p.x = rect[0] + R() * rect[2]; p.y = rect[1] + R() * rect[3]; } else { p.y = H * 0.6 + R() * H * 0.4; }
+        p.phase = R() * 6.28; p.speed = 0.8 + R() * 1.6; p.len = 1 + Math.floor(R() * 3);
+        p.color = (src && src.color) || "255,255,255";
+        break;
+      case "mist": {
+        const r = rect || [0, H * 0.6, W, H * 0.4];
+        p.r = (r[3] * 0.5) * (0.6 + R() * 0.6); p.x = anywhere ? r[0] + R() * r[2] : r[0] - p.r * 2;
+        p.y = r[1] + r[3] * (0.3 + R() * 0.5); p.vx = 1.2 + R() * 1.5; p.phase = R() * 6.28;
+        break;
+      }
+      case "lightning": p.next = 4 + R() * 10; p.flash = 0; break;
       case "sparkle":
         p.y = R() * H * 0.5; p.phase = R() * 6.28; p.speed = 0.6 + R() * 1.4;
         if (rect) { p.x = rect[0] + R() * rect[2]; p.y = rect[1] + R() * rect[3]; }
@@ -311,6 +343,8 @@
         p.color = R() < 0.7 ? "120,220,255" : "190,140,255";
         break;
     }
+    if (rect && (type === "leaves" || type === "petals")) { p.x = rect[0] + R() * rect[2]; p.y = anywhere ? rect[1] + R() * (H - rect[1]) : rect[1] + R() * rect[3]; }
+    if (rect && type === "fireflies") { p.x = rect[0] + R() * rect[2]; p.y = rect[1] + R() * rect[3]; }
     return p;
   };
   FX.prototype.start = function () {
@@ -336,6 +370,10 @@
       const p = this.parts[i];
       if (!!p.clip !== (pass === 0)) continue;
       p.t += dt;
+      // Some things only show by day (birds) or by night (lit windows, bats).
+      const when = p.src && p.src.when;
+      const vis = when === "night" ? Math.max(0, night * 1.25 - 0.25) : when === "day" ? Math.max(0, this.daylight * 1.25 - 0.25) : 1;
+      ctx.globalAlpha = vis;
       switch (p.type) {
         case "snow":
           p.y += p.vy * dt;
@@ -353,17 +391,22 @@
           p.y += p.vy * dt;
           p.x += (p.vx + Math.sin(p.t * 1.6 + i) * p.sway) * dt;
           ctx.fillStyle = p.color;
-          ctx.globalAlpha = 0.9 - night * 0.3;
+          ctx.globalAlpha = (0.9 - night * 0.3) * vis;
           if (Math.sin(p.t * 4 + i) > 0) ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 1);
           else ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 2);
-          ctx.globalAlpha = 1;
+          ctx.globalAlpha = vis;
           break;
         case "fireflies": {
           p.vx += (Math.random() - 0.5) * 20 * dt;
           p.vy += (Math.random() - 0.5) * 20 * dt;
           p.vx *= 0.98; p.vy *= 0.98;
           p.x += p.vx * dt; p.y += p.vy * dt;
-          if (p.y < H * 0.4) p.vy += 4 * dt;
+          const fr = p.src && p.src.rect;
+          if (fr) {
+            const k = W / 1920;
+            if (p.x < fr[0] * k || p.x > (fr[0] + fr[2]) * k) p.vx = -p.vx;
+            if (p.y < fr[1] * k || p.y > (fr[1] + fr[3]) * k) p.vy = -p.vy;
+          } else if (p.y < H * 0.4) p.vy += 4 * dt;
           const glow = Math.max(0, Math.sin(p.t * 1.7 + p.phase)) * Math.max(0, night * 1.3 - 0.2);
           if (glow > 0.02) {
             ctx.fillStyle = "rgba(220,255,120," + (glow * 0.22).toFixed(3) + ")";
@@ -391,6 +434,67 @@
           ctx.fillStyle = "rgba(" + p.color + "," + a.toFixed(3) + ")";
           ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
           break;
+        }
+        case "birds": {
+          if (p.wait > 0) { p.wait -= dt; break; }
+          p.x += p.vx * dt;
+          const by = p.y + Math.sin(p.t * 0.7) * 2;
+          ctx.fillStyle = "rgba(" + p.color + ",0.75)";
+          for (let b = 0; b < p.n; b++) {
+            const off = p.vee ? Math.abs(b - (p.n - 1) / 2) : b;
+            const bx = Math.round(p.x - p.dir * off * (p.vee ? 5 : 7)), byy = Math.round(by + (p.vee ? off * 3 : Math.sin(b * 1.7) * 4));
+            const up = Math.sin(p.t * 9 + b * 1.3) > 0;
+            ctx.fillRect(bx, byy, 1, 1);
+            ctx.fillRect(bx - 1, byy - (up ? 1 : 0), 1, 1);
+            ctx.fillRect(bx + 1, byy - (up ? 1 : 0), 1, 1);
+          }
+          const r = (p.src && p.src.rect) ? p.src.rect.map((v) => v * W / 1920) : [0, 0, W, H];
+          if (p.x < r[0] - 60 || p.x > r[0] + r[2] + 60) this.respawn(i, p);
+          continue;
+        }
+        case "bats": {
+          if (p.wait > 0) { p.wait -= dt; continue; }
+          p.x += p.vx * dt; p.y += Math.sin(p.t * 2.3 + p.phase) * 8 * dt;
+          const up = Math.sin(p.t * 14 + p.phase) > 0, bx = Math.round(p.x), byy = Math.round(p.y);
+          ctx.fillStyle = "rgba(18,14,26,0.9)";
+          ctx.fillRect(bx, byy, 1, 1);
+          ctx.fillRect(bx - 1, byy + (up ? -1 : 0), 1, 1); ctx.fillRect(bx + 1, byy + (up ? -1 : 0), 1, 1);
+          ctx.fillRect(bx - 2, byy + (up ? -1 : 1), 1, 1); ctx.fillRect(bx + 2, byy + (up ? -1 : 1), 1, 1);
+          if (p.x < -8 || p.x > W + 8) this.respawn(i, p);
+          continue;
+        }
+        case "shimmer": {
+          const a = Math.pow(Math.max(0, Math.sin(p.t * p.speed + p.phase)), 4) * (0.35 + night * 0.25);
+          if (a > 0.02) {
+            ctx.fillStyle = "rgba(" + p.color + "," + a.toFixed(3) + ")";
+            ctx.fillRect(Math.round(p.x), Math.round(p.y), p.len, 1);
+          } else if (Math.random() < 0.01) this.respawn(i, p);
+          continue;
+        }
+        case "mist": {
+          p.x += p.vx * dt;
+          const a = 0.05 + 0.02 * Math.sin(p.t * 0.3 + p.phase);
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+          g.addColorStop(0, "rgba(200,205,220," + a.toFixed(3) + ")");
+          g.addColorStop(1, "rgba(200,205,220,0)");
+          ctx.save(); ctx.translate(p.x, p.y); ctx.scale(2.2, 0.6); ctx.translate(-p.x, -p.y);
+          ctx.fillStyle = g;
+          ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+          ctx.restore();
+          const r = (p.src && p.src.rect) ? p.src.rect.map((v) => v * W / 1920) : [0, 0, W, H];
+          if (p.x - p.r * 2.2 > r[0] + r[2]) this.respawn(i, p);
+          continue;
+        }
+        case "lightning": {
+          p.next -= dt;
+          if (p.next <= 0) { p.flash = 0.45; p.next = 7 + Math.random() * 16; }
+          if (p.flash > 0) {
+            p.flash -= dt;
+            const k = p.flash > 0.3 ? 1 : p.flash > 0.2 ? 0.2 : p.flash > 0.1 ? 0.7 : 0.15;
+            ctx.fillStyle = "rgba(210,205,255," + (0.16 * k).toFixed(3) + ")";
+            ctx.fillRect(0, 0, W, H);
+          }
+          continue;
         }
         case "steam":
         case "smoke": {
@@ -457,6 +561,7 @@
       }
     }
     }
+    ctx.globalAlpha = 1;
     requestAnimationFrame(this._tick);
   };
 
