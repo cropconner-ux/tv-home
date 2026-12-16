@@ -263,6 +263,8 @@
     });
     ctx.clip();
   };
+  const PACE = { leaves: 0.65, petals: 0.65, snow: 0.8, birds: 0.7, bats: 0.7, fireflies: 0.7, dust: 0.7,
+    runes: 0.7, sparkle: 0.6, embers: 0.75, steam: 0.75, smoke: 0.75, glow: 0.7, shimmer: 0.7, mist: 0.7 };
   FX.prototype.spawn = function (type, anywhere, src, pt) {
     const W = this.W, H = this.H, R = Math.random, k = W / 1920;
     const p = { type: type, x: R() * W, y: anywhere ? R() * H : -4, t: R() * 100, src: src || null, pt: pt || null };
@@ -356,9 +358,9 @@
   FX.prototype.stop = function () { this.running = false; };
   FX.prototype.tick = function (now) {
     if (!this.running) return;
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    const rdt = Math.min(0.1, (now - this.last) / 1000);
     // ~30 fps is plenty and keeps the TV box cool.
-    if (dt < 1 / 32) { requestAnimationFrame(this._tick); return; }
+    if (rdt < 1 / 32) { requestAnimationFrame(this._tick); return; }
     this.last = now;
     const ctx = this.ctx, W = this.W, H = this.H, night = 1 - this.daylight;
     ctx.clearRect(0, 0, W, H);
@@ -369,6 +371,8 @@
     for (let i = 0; i < this.parts.length; i++) {
       const p = this.parts[i];
       if (!!p.clip !== (pass === 0)) continue;
+      // Each kind of particle runs at its own slowed pace (rain stays real).
+      const dt = rdt * (PACE[p.type] || 1);
       p.t += dt;
       // Some things only show by day (birds) or by night (lit windows, bats).
       const when = p.src && p.src.when;
@@ -562,7 +566,7 @@
     }
     }
     ctx.globalAlpha = 1;
-    if (this.after) this.after(ctx, dt);
+    if (this.after) this.after(ctx, rdt);
     requestAnimationFrame(this._tick);
   };
 

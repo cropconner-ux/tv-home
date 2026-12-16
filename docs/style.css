@@ -279,38 +279,57 @@ html, body {
   height: 172px;
   border-radius: 24px;
   overflow: visible;
+  /* Soft frosted cards with no outline, so the decorations on top
+     (snow, lights, vines) look like they sit on the card itself. */
   background:
-    radial-gradient(120% 90% at 15% 110%, color-mix(in srgb, var(--brand) 70%, transparent) 0%, transparent 65%),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04) 55%);
-  border: 2px solid rgba(255, 255, 255, 0.22);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 12px 30px rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(16px) saturate(1.3);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    radial-gradient(120% 90% at 15% 110%, color-mix(in srgb, var(--brand) 60%, transparent) 0%, transparent 65%),
+    linear-gradient(170deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02) 60%),
+    rgba(14, 16, 30, 0.28);
+  border: none;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
   display: flex;
   align-items: flex-end;
   padding: 18px 22px;
   font-size: 30px;
   font-weight: 700;
   letter-spacing: 0.2px;
-  transition: transform 0.25s var(--ease), border-color 0.25s, box-shadow 0.25s, background 0.25s;
+  transition: transform 0.45s var(--ease), box-shadow 0.45s, background 0.45s;
   cursor: pointer;
 }
+/* Selected: a short glowing bar under the card instead of an outline. */
+.tile::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -16px;
+  width: 0;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 14px var(--accent);
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: width 0.45s var(--ease), opacity 0.45s;
+}
+.tile.focused::after { width: 46%; opacity: 0.9; }
 /* Scene decorations sit on and around each tile (see deco.js). */
 .deco { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .deco-svg { position: absolute; image-rendering: pixelated; overflow: visible; }
-.deco-lights .bulb { animation: bulb 2.4s steps(1) infinite; }
-@keyframes bulb { 50% { opacity: 0.35; } }
+.deco-lights .bulb { animation: bulb 4.8s ease-in-out infinite; }
+@keyframes bulb { 50% { opacity: 0.45; } }
 .deco-lights { filter: drop-shadow(0 0 3px rgba(255, 220, 150, 0.5)); }
-.deco-rain .drip { animation: drip 5s linear infinite; }
+.deco-rain .drip { animation: drip 9s linear infinite; }
 @keyframes drip { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(var(--fall)); opacity: 0; } }
-.deco-web .spider { animation: dangle 6s ease-in-out infinite; }
+.deco-web .spider { animation: dangle 10s ease-in-out infinite; }
 @keyframes dangle { 50% { transform: translateY(2px); } }
-.deco-icicles .drop { animation: drip 6s ease-in infinite; }
-.deco-fireflies .fly { animation: fly 3s ease-in-out infinite; }
+.deco-icicles .drop { animation: drip 11s ease-in infinite; }
+.deco-fireflies .fly { animation: fly 5.5s ease-in-out infinite; }
 @keyframes fly { 0%, 100% { opacity: 0.15; transform: translate(0, 0); } 50% { opacity: 1; transform: translate(1px, -1px); } }
-.deco-shine .sweep { animation: sweep 9s ease-in-out infinite; opacity: 0; }
+.deco-shine .sweep { animation: sweep 15s ease-in-out infinite; opacity: 0; }
 @keyframes sweep { 0%, 70% { transform: translateX(-6px); opacity: 0; } 75% { opacity: 1; } 95% { opacity: 1; } 100% { transform: translateX(var(--sweep)); opacity: 0; } }
-.deco-runes .glowy { animation: glowy 3s ease-in-out infinite; filter: drop-shadow(0 0 2px #ffd88a); }
+.deco-runes .glowy { animation: glowy 5.5s ease-in-out infinite; filter: drop-shadow(0 0 2px #ffd88a); }
 @keyframes glowy { 50% { opacity: 0.55; } }
 .tile .tile-bg { display: none; }
 .tile img.banner {
@@ -328,13 +347,12 @@ html, body {
 .tile.small .glyph svg { width: 100%; height: 100%; image-rendering: pixelated; }
 
 .tile.focused {
-  transform: scale(1.08) translateY(-6px);
-  border-color: rgba(255, 255, 255, 0.95);
+  transform: scale(1.07) translateY(-6px);
   background:
-    radial-gradient(140% 110% at 15% 110%, color-mix(in srgb, var(--brand) 90%, transparent) 0%, transparent 70%),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06) 55%);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 18px 50px rgba(0, 0, 0, 0.5),
-    0 0 40px color-mix(in srgb, var(--brand) 60%, transparent), 0 0 0 6px var(--accent-soft);
+    radial-gradient(140% 110% at 15% 110%, color-mix(in srgb, var(--brand) 85%, transparent) 0%, transparent 70%),
+    linear-gradient(170deg, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.05) 60%),
+    rgba(14, 16, 30, 0.2);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 46px color-mix(in srgb, var(--brand) 55%, transparent);
 }
 
 /* Look 2: a slim dock instead of big cards. */
@@ -364,7 +382,7 @@ html, body {
 
 /* ---------- Music button ----------
    Just an icon. Selecting it slides out the station name.
-   Four styles (preview key N), all equalizer bars: 1 classic, 2 wave, 3 bars with a floating note, 4 LED blocks. */
+   Three styles (preview key N), all equalizer bars: 1 classic, 2 wave, 3 LED blocks. */
 #music {
   position: absolute;
   right: 112px;
@@ -414,44 +432,39 @@ html, body {
   display: block;
   width: 5px;
   background: var(--accent);
-  animation: eq 1.1s steps(4) infinite;
+  animation: eq 3.4s ease-in-out infinite;
 }
-.eq i:nth-child(2) { animation-delay: -0.3s; }
-.eq i:nth-child(3) { animation-delay: -0.7s; }
-.eq i:nth-child(4) { animation-delay: -0.5s; }
-@keyframes eq { 0% { height: 5px; } 25% { height: 24px; } 50% { height: 12px; } 75% { height: 19px; } 100% { height: 5px; } }
+.eq i:nth-child(2) { animation-delay: -1.1s; }
+.eq i:nth-child(3) { animation-delay: -2.3s; }
+.eq i:nth-child(4) { animation-delay: -0.6s; }
+/* Slow and gentle, like the music. */
+@keyframes eq { 0%, 100% { height: 7px; } 30% { height: 20px; } 55% { height: 11px; } 80% { height: 16px; } }
 #music.paused .eq i { animation-play-state: paused; }
 
-/* Style 2: a wave rolling through seven thin bars. */
+/* Style 2: a slow wave rolling through seven thin bars. */
 .eq.wave { gap: 3px; }
-.eq.wave i { width: 3px; animation: wave 1.4s ease-in-out infinite; }
+.eq.wave i { width: 3px; animation: wave 3.6s ease-in-out infinite; }
 .eq.wave i:nth-child(1) { animation-delay: 0s; }
-.eq.wave i:nth-child(2) { animation-delay: -0.2s; }
-.eq.wave i:nth-child(3) { animation-delay: -0.4s; }
-.eq.wave i:nth-child(4) { animation-delay: -0.6s; }
-.eq.wave i:nth-child(5) { animation-delay: -0.8s; }
-.eq.wave i:nth-child(6) { animation-delay: -1.0s; }
-.eq.wave i:nth-child(7) { animation-delay: -1.2s; }
-@keyframes wave { 0%, 100% { height: 5px; } 50% { height: 24px; } }
+.eq.wave i:nth-child(2) { animation-delay: -0.5s; }
+.eq.wave i:nth-child(3) { animation-delay: -1s; }
+.eq.wave i:nth-child(4) { animation-delay: -1.5s; }
+.eq.wave i:nth-child(5) { animation-delay: -2s; }
+.eq.wave i:nth-child(6) { animation-delay: -2.5s; }
+.eq.wave i:nth-child(7) { animation-delay: -3s; }
+@keyframes wave { 0%, 100% { height: 6px; } 50% { height: 20px; } }
 
-/* Style 3: bars, with a little note floating up now and then. */
-.floatnote { position: absolute; left: 6px; top: -6px; width: 18px; height: 18px; opacity: 0; animation: floatnote 4s ease-out infinite; }
-.floatnote svg { width: 18px; height: 18px; display: block; image-rendering: pixelated; }
-@keyframes floatnote { 0%, 55% { opacity: 0; transform: translate(0, 0); } 65% { opacity: 0.9; } 100% { opacity: 0; transform: translate(10px, -34px); } }
-#music.paused .floatnote { animation: none; opacity: 0; }
-
-/* Style 4: chunky LED blocks, like an old stereo. */
+/* Style 3: chunky LED blocks, like an old stereo. */
 .eq.leds { gap: 3px; }
 .eq.leds i {
   width: 6px;
   background: repeating-linear-gradient(to top, var(--accent) 0 4px, transparent 4px 6px);
-  animation: leds 1.2s steps(1) infinite;
+  animation: leds 3.2s steps(1) infinite;
 }
-.eq.leds i:nth-child(2) { animation-delay: -0.35s; }
-.eq.leds i:nth-child(3) { animation-delay: -0.8s; }
-.eq.leds i:nth-child(4) { animation-delay: -0.15s; }
-.eq.leds i:nth-child(5) { animation-delay: -0.6s; }
-@keyframes leds { 0% { height: 6px; } 20% { height: 22px; } 40% { height: 12px; } 60% { height: 24px; } 80% { height: 16px; } }
+.eq.leds i:nth-child(2) { animation-delay: -0.9s; }
+.eq.leds i:nth-child(3) { animation-delay: -2.1s; }
+.eq.leds i:nth-child(4) { animation-delay: -0.4s; }
+.eq.leds i:nth-child(5) { animation-delay: -1.6s; }
+@keyframes leds { 0% { height: 6px; } 20% { height: 18px; } 40% { height: 12px; } 60% { height: 22px; } 80% { height: 14px; } }
 
 .look-3 #music { right: 96px; }
 

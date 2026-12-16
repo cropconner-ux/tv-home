@@ -131,7 +131,7 @@
       const runs = 2 + Math.floor(R() * 2);
       for (let i = 0; i < runs; i++) {
         const x = PADX + 2 + Math.floor(R() * (w - 4));
-        const dur = (3.5 + R() * 3).toFixed(2), delay = (-R() * 6).toFixed(2);
+        const dur = (6.5 + R() * 5).toFixed(2), delay = (-R() * 10).toFixed(2);
         s += '<g class="drip" style="--fall:' + h + "px;animation-duration:" + dur + "s;animation-delay:" + delay + 's">' +
           px(x, PADT, "#eef6ff", ' opacity="0.85"') + px(x, PADT - 1, "#dbeaff", ' opacity="0.45"') + px(x, PADT - 2, "#dbeaff", ' opacity="0.2"') + "</g>";
       }
@@ -184,7 +184,7 @@
       const n = 3 + Math.floor(R() * 3);
       for (let i = 0; i < n; i++) {
         const x = PADX - 1 + Math.floor(R() * (w + 2)), y = R() < 0.5 ? PADT - 2 - Math.floor(R() * 2) : PADT + h - 1 + Math.floor(R() * 3);
-        s += '<g class="fly" style="animation-delay:' + (-R() * 4).toFixed(2) + 's;animation-duration:' + (2.5 + R() * 2.5).toFixed(2) + 's">' +
+        s += '<g class="fly" style="animation-delay:' + (-R() * 4).toFixed(2) + 's;animation-duration:' + (4.5 + R() * 4).toFixed(2) + 's">' +
           px(x, y, "#f0ff9a") + px(x - 1, y, "#d8ff60", ' opacity="0.35"') + px(x + 1, y, "#d8ff60", ' opacity="0.35"') +
           px(x, y - 1, "#d8ff60", ' opacity="0.35"') + px(x, y + 1, "#d8ff60", ' opacity="0.35"') + "</g>";
       }

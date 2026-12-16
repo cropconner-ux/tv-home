@@ -7,12 +7,6 @@
   const params = new URLSearchParams(location.search);
   const isPreview = !host;
 
-  const STATIONS = {
-    christmas: "Christmas Lounge", folkfwd: "Folk Forward", secretagent: "Secret Agent",
-    groovesalad: "Groove Salad", fluid: "Fluid", gsclassic: "Groove Salad Classic",
-    lush: "Lush", xmasinfrisko: "Xmas in Frisko", jollysoul: "Jolly Ol' Soul",
-    dronezone: "Drone Zone", beatblender: "Beat Blender", bossa: "Bossa Beyond",
-  };
   const ACCENTS = {
     christmas: "#ff7a6b", winter: "#8fd3ff", spring: "#ffa6c9", summer: "#ffd166",
     fall: "#ffa552", halloween: "#ff9636", thanksgiving: "#f0b25a",
@@ -142,8 +136,6 @@
   // and the clock changes. Season dates are close enough (+/- a day).
   function events(y) {
     return holidays(y).map((h) => ({ name: h[0], date: h[1], icon: "calendar", kind: "holiday" })).concat([
-      { name: "MLK Day", date: nthWeekday(y, 0, 1, 3), icon: "calendar", kind: "holiday" },
-      { name: "Presidents' Day", date: nthWeekday(y, 1, 1, 3), icon: "calendar", kind: "holiday" },
       { name: "Mother's Day", date: nthWeekday(y, 4, 0, 2), icon: "calendar", kind: "holiday" },
       { name: "Father's Day", date: nthWeekday(y, 5, 0, 3), icon: "calendar", kind: "holiday" },
       { name: "spring", date: new Date(y, 2, 20), icon: "flower", kind: "season" },
@@ -330,10 +322,6 @@
       segs.push([/^Snow/.test(state.weather.next) ? "snow" : /^Storm/.test(state.weather.next) ? "storm" : "rain", state.weather.next]);
     } else if (Math.abs(age - 14.77) < 1.2) {
       segs.push(["fullmoon", "Full moon <b>tonight</b>"]);
-    } else if (state.sun && state.daylight < 0.5) {
-      // After dark: the moon's phase, drawn as it looks tonight.
-      const mp = moonPhase(age);
-      segs.push([moonIcon(age), mp.name + (mp.lit > 2 && mp.lit < 98 ? " <b>" + mp.lit + "%</b>" : "")]);
     } else if (state.sun) {
       const lat = state.loc ? state.loc.lat : 41.88, lon = state.loc ? state.loc.lon : -87.63;
       const y = sunTimes(new Date(t.getTime() - 86400000), lat, lon);
@@ -342,10 +330,10 @@
       const trend = diff > 0 ? "  <b class=\"hl\">+" + diff + "m</b>" : diff < 0 ? "  " + diff + "m" : "";
       segs.push(["sun", "Daylight <b>" + hm + "</b>" + trend]);
     }
-    // Fantasy scenes add the date in the Forgotten Realms.
+    // Fantasy scenes add the day's d20 roll.
     const cur = sceneById(state.currentId);
     const fc = CFG.fantasyCalendar || "fantasy";
-    if (fc === "always" || (fc === "fantasy" && cur && cur.group === "fantasy")) segs.push(["d20", harptosText(t)]);
+    if (fc === "always" || (fc === "fantasy" && cur && cur.group === "fantasy")) segs.push(["d20", dailyRoll(t)]);
     $("info").innerHTML = segs.map((s) =>
       '<span class="seg"><span class="ic">' + icon(s[0]) + "</span><span>" + pixelNums(s[1], 3) + "</span></span>").join("");
   }
@@ -395,55 +383,12 @@
           "..wwwwwwwwww", "............", ".gggggggg...", "............", "............", "............"],
   };
   const ICON_COLORS = { y: "#ffd25a", w: "#f2f4fa", g: "#aab4c8", b: "#6ab8ff", o: "#ff9a4a", p: "#f7a6c8", e: "#7fcf6a", d: "#3a3744", k: "#7a7686", v: "#b88aff" };
-  // A moon icon drawn for tonight's phase (age in days, 0 = new).
-  function moonIcon(age) {
-    const p = age / 29.530588853, k = Math.cos(2 * Math.PI * p);
-    const rows = [];
-    for (let y = 0; y < 12; y++) {
-      let r = "";
-      for (let x = 0; x < 12; x++) {
-        const nx = (x - 5.5) / 5, ny = (y - 5.5) / 5;
-        if (nx * nx + ny * ny > 1) { r += "."; continue; }
-        const w = Math.sqrt(1 - ny * ny);
-        const lit = p < 0.5 ? nx > k * w : nx < -k * w;
-        r += lit ? "w" : "d";
-      }
-      rows.push(r);
-    }
-    ICONS.moonphase = rows;
-    return "moonphase";
-  }
-  function moonPhase(age) {
-    const names = [[1.85, "New moon"], [5.54, "Waxing crescent"], [9.23, "First quarter"], [12.92, "Waxing gibbous"],
-      [16.61, "Full moon"], [20.3, "Waning gibbous"], [23.99, "Last quarter"], [27.68, "Waning crescent"], [30, "New moon"]];
-    const name = names.find((n) => age < n[0])[1];
-    const lit = Math.round((1 - Math.cos(2 * Math.PI * age / 29.530588853)) / 2 * 100);
-    return { name: name, lit: lit };
-  }
-
-  // The Forgotten Realms calendar (Calendar of Harptos): twelve months of 30
-  // days with festival days between some of them. Hammer 1 is January 1.
-  const HARPTOS = [["Hammer", "Deepwinter"], ["Midwinter"], ["Alturiak", "the Claw of Winter"], ["Ches", "the Claw of the Sunsets"],
-    ["Tarsakh", "the Claw of the Storms"], ["Greengrass"], ["Mirtul", "the Melting"], ["Kythorn", "the Time of Flowers"],
-    ["Flamerule", "Summertide"], ["Midsummer"], ["Shieldmeet"], ["Eleasis", "Highsun"], ["Eleint", "the Fading"], ["Highharvestide"],
-    ["Marpenoth", "Leaffall"], ["Uktar", "the Rotting"], ["Feast of the Moon"], ["Nightal", "the Drawing Down"]];
-  function harptos(t) {
-    const y = t.getFullYear();
-    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-    let d = dayDiff(new Date(y, 0, 1), t); // 0-based day of the year
-    for (const m of HARPTOS) {
-      const len = m.length === 2 ? 30 : m[0] === "Shieldmeet" && !leap ? 0 : 1;
-      if (d < len) return m.length === 2 ? { day: d + 1, month: m[0], nick: m[1] } : { festival: m[0] };
-      d -= len;
-    }
-    return null;
-  }
-  function harptosText(t) {
-    const h = harptos(t);
-    if (!h) return "";
-    const dr = t.getFullYear() - 534; // 2026 is 1492 DR, the year of Baldur's Gate 3
-    if (h.festival) return "<b>" + h.festival + "</b>, " + dr + " DR";
-    return "<b>" + h.day + " " + h.month + "</b>, " + h.nick;
+  // Fantasy scenes: the day's d20 roll, the same all day.
+  function dailyRoll(t) {
+    const r = hashStr("roll" + dayKey(t)) % 20 + 1;
+    if (r === 20) return "Today's roll <b>20</b>, a natural 20";
+    if (r === 1) return "Today's roll <b>1</b>, stay in by the fire";
+    return "Today's roll <b>" + r + "</b>";
   }
   function icon(name) {
     const rows = ICONS[name] || ICONS.cloud;
@@ -825,30 +770,17 @@
   }
 
   // ---------- music ----------
-  // SomaFM streams. If one server fails, try the next, then the fallback station.
+  // Lo-fi streams, tried in order. If one fails, wait a little and try the
+  // next one, and keep going (a TV left on overnight should recover itself).
   const audio = $("audio");
-  const SERVERS = ["ice1", "ice2", "ice4", "ice6"];
-  let currentStation = "";
-  let serverIdx = 0;
-  function stationFor(season) { return (CFG.seasons[season] || {}).station || CFG.fallbackStation; }
-  function streamUrl(id) { return "https://" + SERVERS[serverIdx] + ".somafm.com/" + id + "-128-mp3"; }
-  function setStation(id) {
-    currentStation = id;
-    serverIdx = 0;
+  const STREAMS = CFG.streams && CFG.streams.length ? CFG.streams : [{ name: "Lofi", url: "https://stream.laut.fm/lofi" }];
+  let streamIdx = 0;
+  function setStation() {
     fails = 0;
-    audio.src = streamUrl(id);
+    audio.src = STREAMS[streamIdx].url;
     renderMusic();
   }
-  function syncStation() {
-    const id = stationFor(state.season);
-    if (id !== currentStation && !(currentStation === CFG.fallbackStation && state.stationFailed === id)) {
-      const wasPlaying = !audio.paused;
-      setStation(id);
-      if (wasPlaying) playMusic();
-    }
-  }
-  // When a stream fails: wait a little, try the next server, and keep going.
-  // After two full rounds on a seasonal station, fall back to the everyday one.
+  function syncStation() { /* one lo-fi list all year */ }
   let fails = 0, retryTimer = null;
   const musicLog = [];
   function logMusic(msg) {
@@ -858,26 +790,20 @@
   }
   audio.addEventListener("error", () => {
     if (!audio.getAttribute("src")) return;
-    logMusic("error " + (audio.error ? audio.error.code : "?") + " on " + SERVERS[serverIdx]);
+    logMusic("error " + (audio.error ? audio.error.code : "?") + " on " + STREAMS[streamIdx].name);
     fails++;
-    serverIdx = (serverIdx + 1) % SERVERS.length;
-    if (fails >= SERVERS.length * 2 && currentStation !== CFG.fallbackStation) {
-      state.stationFailed = currentStation;
-      currentStation = CFG.fallbackStation;
-      fails = 0;
-      logMusic("switching to " + currentStation);
-    }
+    streamIdx = (streamIdx + 1) % STREAMS.length;
     renderMusic();
     clearTimeout(retryTimer);
-    const wait = Math.min(60000, 1500 * Math.pow(2, Math.min(5, fails)));
+    const wait = Math.min(60000, 1500 * Math.pow(2, Math.min(5, Math.floor(fails / STREAMS.length))));
     retryTimer = setTimeout(() => {
       if (!state.music) return;
-      audio.src = streamUrl(currentStation);
-      logMusic("trying " + SERVERS[serverIdx]);
+      audio.src = STREAMS[streamIdx].url;
+      logMusic("trying " + STREAMS[streamIdx].name);
       playMusic();
     }, wait);
   });
-  audio.addEventListener("playing", () => { fails = 0; logMusic("playing on " + SERVERS[serverIdx]); });
+  audio.addEventListener("playing", () => { fails = 0; logMusic("playing " + STREAMS[streamIdx].name); });
   audio.addEventListener("stalled", () => logMusic("stalled"));
   audio.addEventListener("playing", renderMusic);
   audio.addEventListener("pause", renderMusic);
@@ -902,7 +828,7 @@
   }
   function playMusic() {
     if (!state.music || !audible()) return;
-    if (!audio.getAttribute("src")) setStation(stationFor(state.season));
+    if (!audio.getAttribute("src")) setStation();
     audio.muted = !unlocked;
     if (!audio.paused) { renderMusic(); return; }
     audio.volume = 0;
@@ -921,7 +847,9 @@
   function fadeIn() {
     let v = 0;
     clearInterval(fadeTimer);
-    fadeTimer = setInterval(() => { v = Math.min(0.85, v + 0.05); audio.volume = v; if (v >= 0.85) clearInterval(fadeTimer); }, 120);
+    // Fade in slowly to a quiet level (volume in config.js).
+    const top = Math.max(0.05, Math.min(1, CFG.volume || 0.3));
+    fadeTimer = setInterval(() => { v = Math.min(top, v + 0.01); audio.volume = v; if (v >= top) clearInterval(fadeTimer); }, 120);
   }
   function stopMusic() {
     clearTimeout(watchdog);
@@ -936,7 +864,7 @@
     el.classList.toggle("paused", !playing);
     el.classList.toggle("waiting", state.music && !playing);
     // The station name only shows when the button is selected.
-    $("music-text").textContent = state.music ? (STATIONS[currentStation] || currentStation || "Music") : "Music off";
+    $("music-text").textContent = state.music ? STREAMS[streamIdx].name : "Music off";
   }
   // The music button: plays if it's on but silent, otherwise switches it on or off.
   function musicButton() {
@@ -1099,13 +1027,12 @@
     st.classList.add(prefix + value);
   }
   const INFO_STYLES = ["line", "card", "bar"];
-  const MUSIC_STYLES = [1, 2, 3, 4];
+  const MUSIC_STYLES = [1, 2, 3];
   // The music button's icon. All are equalizer bars that dance while music plays.
   function musicIcon(n) {
     const bars = (k, cls) => '<span class="eq ' + (cls || "") + '">' + "<i></i>".repeat(k) + "</span>";
     if (n === 2) return bars(7, "wave");
-    if (n === 3) return bars(4) + '<span class="floatnote">' + icon("note") + "</span>";
-    if (n === 4) return bars(5, "leds");
+    if (n === 3) return bars(5, "leds");
     return bars(4);
   }
   function setInfoStyle(v) {
@@ -1261,8 +1188,8 @@
       return true;
     }
     if (key === "n") {
-      setMusicStyle(state.musicStyle % 4 + 1);
-      toast("Music button " + state.musicStyle + " of 4");
+      setMusicStyle(state.musicStyle % 3 + 1);
+      toast("Music button " + state.musicStyle + " of 3");
       return true;
     }
     if (key === "w") {
@@ -1295,7 +1222,7 @@
       (musicLog.length ? "\n" + musicLog.join("\n") : "");
   }
   // Late-night dimming, and the slow drift that keeps the TV from burning in.
-  let lastCare = "";
+  let lastCare = "", lastOverride;
   function nightCare() {
     const t = now();
     const key = state.mode + Math.floor(t.getTime() / 60000) + (state.timeOverride || "");
@@ -1307,7 +1234,10 @@
     const st = $("stage");
     st.classList.toggle("late", late);
     st.style.setProperty("--late", L.brightness);
-    st.style.setProperty("--fade", state.timeOverride ? "1s" : "90s"); // previews change at once
+    // Slow fade on the real clock. Instant when a preview time is picked or cleared.
+    const jumped = lastOverride !== undefined && lastOverride !== state.timeOverride;
+    lastOverride = state.timeOverride;
+    st.style.setProperty("--fade", state.timeOverride || jumped ? "1s" : "90s");
     const mi = Math.floor(Date.now() / 60000);
     const amp = state.mode === "ambient" ? 22 : 8;
     st.style.setProperty("--dx", Math.round(Math.sin(mi / 9) * amp) + "px");

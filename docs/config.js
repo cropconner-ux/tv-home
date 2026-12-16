@@ -19,22 +19,27 @@ window.TV_CONFIG = {
   ],
 
   // Seasons in the order they are checked. Dates are inclusive, MM-DD.
-  // "station" is a SomaFM channel id (https://somafm.com/listen/).
   // "effects" are the animated layers drawn over the art.
   seasons: {
-    christmas:    { label: "Christmas",    station: "christmas",   effects: ["snow", "sparkle"] },
-    thanksgiving: { label: "Thanksgiving", station: "folkfwd",     effects: ["leaves"] },
-    halloween:    { label: "Halloween",    station: "secretagent", effects: ["leaves", "fireflies"] },
-    fall:         { label: "Fall",         station: "groovesalad", effects: ["leaves"] },
-    summer:       { label: "Summer",       station: "fluid",       effects: ["fireflies", "sparkle"] },
-    spring:       { label: "Spring",       station: "gsclassic",   effects: ["petals"] },
-    winter:       { label: "Winter",       station: "lush",        effects: ["snow"] },
+    christmas:    { label: "Christmas",    effects: ["snow", "sparkle"] },
+    thanksgiving: { label: "Thanksgiving", effects: ["leaves"] },
+    halloween:    { label: "Halloween",    effects: ["leaves", "fireflies"] },
+    fall:         { label: "Fall",         effects: ["leaves"] },
+    summer:       { label: "Summer",       effects: ["fireflies", "sparkle"] },
+    spring:       { label: "Spring",       effects: ["petals"] },
+    winter:       { label: "Winter",       effects: ["snow"] },
   },
 
-  // Used if a season's station will not play.
-  fallbackStation: "groovesalad",
+  // Music: mellow lo-fi, all year. Streams are tried in order; if one
+  // stops working the next one takes over. volume is 0 to 1.
+  volume: 0.3,
+  streams: [
+    { name: "Lofi radio", url: "https://stream.laut.fm/lofi" },
+    { name: "Fluid (SomaFM)", url: "https://ice2.somafm.com/fluid-128-mp3" },
+    { name: "Fluid (SomaFM)", url: "https://ice4.somafm.com/fluid-128-mp3" },
+  ],
 
-  // Forgotten Realms date in the info rows: "fantasy" (on fantasy scenes),
+  // The day's d20 roll in the info rows: "fantasy" (on fantasy scenes),
   // "always", or "off".
   fantasyCalendar: "fantasy",
 
@@ -320,7 +325,6 @@ window.TV_CONFIG = {
     ],
     "thanksgiving-1": [
       { kind: "walk", sprite: "cat", from: [-16, 264], to: [150, 264], back: true, pause: 6, speed: 16, scale: 2 },
-      { kind: "perch", sprite: "cardinal", at: [262, 137], hold: 9, when: "day" },
     ],
     "thanksgiving-2": [
       { kind: "walk", sprite: "turkey", from: [-20, 228], to: [150, 222], back: true, pause: 6, speed: 12, step: 0.3, scale: 2 },
@@ -330,11 +334,9 @@ window.TV_CONFIG = {
       { kind: "peek", sprite: "catpeek", at: [184, 229], dir: "up", dist: 7, hold: 5, clip: [0, 0, 480, 229], scale: 2 },
     ],
     "fantasy-1": [
-      { kind: "walk", sprite: "mouse", from: [490, 252], to: [-10, 256], speed: 30, step: 0.1, scale: 2 },
       { kind: "eyes", at: [40, 200], color: "#ffd84a" },
     ],
     "fantasy-2": [
-      { kind: "tentacle", at: [425, 222] },
       { kind: "fly", sprite: "dragon", from: [-50, 60], to: [540, 22], speed: 30, step: 0.35, bob: 2, scale: 2 },
     ],
     "fantasy-3": [
@@ -342,7 +344,6 @@ window.TV_CONFIG = {
       { kind: "flock", at: [338, 140], count: 8 },
     ],
     "fantasy-4": [
-      { kind: "peek", sprite: "goblin", at: [255, 178], dir: "left", dist: 12, hold: 5, clip: [200, 100, 66, 72], scale: 2 },
       { kind: "burst", at: [314, 165], times: 3, every: 0.9, n: 18 },
     ],
     "fantasy-5": [
@@ -355,7 +356,6 @@ window.TV_CONFIG = {
       { kind: "eyes", at: [407, 221], color: "#ffd84a", gap: 6 },
     ],
     "fantasy-7": [
-      { kind: "walk", sprite: "mouse", from: [-14, 264], to: [250, 262], back: true, pause: 2, speed: 30, step: 0.1, scale: 2 },
       { kind: "puff", at: [204, 173], colors: ["#7fe08a", "#b88aff"] },
     ],
     "fantasy-8": [
@@ -368,7 +368,6 @@ window.TV_CONFIG = {
     ],
     "fantasy-halloween": [
       { kind: "fly", sprite: "ghost", from: [255, 205], to: [335, 150], speed: 8, alpha: 0.6, bob: 2, step: 0.5 },
-      { kind: "perch", sprite: "crow", at: [402, 110], hold: 9 },
     ],
     "fantasy-spring": [
       { kind: "wisp", from: [170, 220], to: [380, 150], speed: 10 },

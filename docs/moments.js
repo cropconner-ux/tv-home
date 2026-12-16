@@ -206,6 +206,8 @@
   function rgb(c) { return hex(c).join(","); }
   const ease = (t) => t * t * (3 - 2 * t);
   const R = Math.random;
+  // Everything walks and flies a bit slower than its config speed. Cozy pace.
+  const PACE = 0.7;
 
   // ---------- one running moment ----------
   function start(m) {
@@ -213,19 +215,19 @@
     switch (m.kind) {
       case "walk": {
         const d = Math.hypot(m.to[0] - m.from[0], m.to[1] - m.from[1]);
-        a.legT = d / (m.speed || 14);
+        a.legT = d / ((m.speed || 14) * PACE);
         a.pause = m.back ? (m.pause || 4) : 0;
         a.total = a.legT * (m.back ? 2 : 1) + a.pause;
         break;
       }
       case "fly": {
         const d = Math.hypot(m.to[0] - m.from[0], m.to[1] - m.from[1]);
-        a.total = d / (m.speed || 30);
+        a.total = d / ((m.speed || 30) * PACE);
         break;
       }
       case "wisp": {
         const d = Math.hypot(m.to[0] - m.from[0], m.to[1] - m.from[1]);
-        a.total = d / (m.speed || 12);
+        a.total = d / ((m.speed || 12) * PACE);
         break;
       }
       case "perch": a.total = (m.hold || 9) + 1.6; break;
@@ -251,7 +253,7 @@
       }
       case "serpent": {
         const d = Math.hypot(m.to[0] - m.from[0], m.to[1] - m.from[1]);
-        a.total = d / (m.speed || 8);
+        a.total = d / ((m.speed || 8) * PACE);
         break;
       }
       case "tentacle": a.total = 9; break;
