@@ -65,7 +65,23 @@ html, body {
 }
 #art-night { transition: opacity 6s linear; }
 #tint-gold {
-  background: linear-gradient(to top, rgba(255, 128, 48, 0.85), rgba(255, 170, 90, 0.25) 60%, rgba(255, 120, 160, 0.2));
+  background:
+    radial-gradient(ellipse 70% 55% at 78% 62%, rgba(255, 190, 90, 0.55), rgba(255, 190, 90, 0) 70%),
+    linear-gradient(to top, rgba(255, 128, 48, 0.85), rgba(255, 170, 90, 0.3) 60%, rgba(255, 120, 160, 0.25));
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity 6s linear;
+}
+/* The low sun itself: a warm glow that brightens the art. */
+#tint-gold::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 80% 70% at 75% 65%, rgba(255, 170, 80, 0.32), rgba(255, 140, 60, 0.08) 60%, rgba(255, 140, 60, 0) 80%);
+  mix-blend-mode: screen;
+}
+#tint-blue {
+  background: linear-gradient(to bottom, rgba(60, 80, 190, 0.75), rgba(130, 100, 200, 0.45) 60%, rgba(200, 120, 170, 0.35));
   mix-blend-mode: soft-light;
   opacity: 0;
   transition: opacity 6s linear;
@@ -76,7 +92,7 @@ html, body {
   opacity: 0;
   transition: opacity 6s linear;
 }
-.instant #art-night, .instant #tint-gold, .instant #tint-night { transition: none; }
+.instant #art-night, .instant #tint-gold, .instant #tint-blue, .instant #tint-night { transition: none; }
 #scrim-left {
   background: linear-gradient(90deg,
     rgba(4, 6, 16, calc(var(--scrim) + 0.15)) 0%,
@@ -91,7 +107,16 @@ html, body {
 .mode-ambient #scrim-bottom { opacity: 0; }
 
 /* ---------- UI ---------- */
-#ui { position: absolute; inset: 0; }
+#ui { position: absolute; inset: 0; transition: opacity var(--fade, 90s) linear; }
+
+/* Burn-in care: the clock and info drift a few pixels each minute, so no
+   bright edge sits in one place for hours. */
+#clock-block, #headline { translate: var(--dx, 0px) var(--dy, 0px); transition: translate 50s linear; }
+
+/* Late night: the whole screen dims slowly (and comes back in the morning). */
+#scene { transition: filter var(--fade, 90s) linear; }
+#stage.late #scene { filter: brightness(var(--late, 0.5)); }
+#stage.late #ui { opacity: 0.6; }
 
 #clock-block {
   position: absolute;

@@ -100,6 +100,9 @@
       : 1 - smooth(set - 50 * m, set + 40 * m, x);
     const g = (c) => Math.exp(-Math.pow((x - c) / (45 * m), 2));
     state.golden = Math.max(g(rise + 10 * m), g(set - 10 * m));
+    // Blue hour: the cool light just before sunrise and just after sunset.
+    const b = (c) => Math.exp(-Math.pow((x - c) / (30 * m), 2));
+    state.blue = Math.max(b(rise - 30 * m), b(set + 35 * m));
   }
 
   // ---------- seasons + holidays ----------
@@ -327,6 +330,10 @@
       segs.push([/^Snow/.test(state.weather.next) ? "snow" : /^Storm/.test(state.weather.next) ? "storm" : "rain", state.weather.next]);
     } else if (Math.abs(age - 14.77) < 1.2) {
       segs.push(["fullmoon", "Full moon <b>tonight</b>"]);
+    } else if (state.sun && state.daylight < 0.5) {
+      // After dark: the moon's phase, drawn as it looks tonight.
+      const mp = moonPhase(age);
+      segs.push([moonIcon(age), mp.name + (mp.lit > 2 && mp.lit < 98 ? " <b>" + mp.lit + "%</b>" : "")]);
     } else if (state.sun) {
       const lat = state.loc ? state.loc.lat : 41.88, lon = state.loc ? state.loc.lon : -87.63;
       const y = sunTimes(new Date(t.getTime() - 86400000), lat, lon);
@@ -335,6 +342,10 @@
       const trend = diff > 0 ? "  <b class=\"hl\">+" + diff + "m</b>" : diff < 0 ? "  " + diff + "m" : "";
       segs.push(["sun", "Daylight <b>" + hm + "</b>" + trend]);
     }
+    // Fantasy scenes add the date in the Forgotten Realms.
+    const cur = sceneById(state.currentId);
+    const fc = CFG.fantasyCalendar || "fantasy";
+    if (fc === "always" || (fc === "fantasy" && cur && cur.group === "fantasy")) segs.push(["d20", harptosText(t)]);
     $("info").innerHTML = segs.map((s) =>
       '<span class="seg"><span class="ic">' + icon(s[0]) + "</span><span>" + pixelNums(s[1], 3) + "</span></span>").join("");
   }
@@ -378,10 +389,62 @@
              "dddoowwoodd.", "ddddooooddd.", ".dkddddddkd.", ".ddkddddkdd.", "..dddddddd..", "....dddd...."],
     calendar: ["............", "..w......w..", ".wwwwwwwwww.", ".wwwwwwwwww.", ".w........w.", ".w.yy.....w.",
                ".w.yy.....w.", ".w........w.", ".w........w.", ".wwwwwwwwww.", "............", "............"],
+    d20: ["............", ".....vv.....", "...vv..vv...", ".vv.vvvv.vv.", ".v..v..v..v.", ".v.v....v.v.",
+          ".vv......vv.", ".v.vvvvvv.v.", ".vv......vv.", "...vv..vv...", ".....vv.....", "............"],
     fog: ["............", "............", "..wwwwwwww..", "............", ".gggggggggg.", "............",
           "..wwwwwwwwww", "............", ".gggggggg...", "............", "............", "............"],
   };
-  const ICON_COLORS = { y: "#ffd25a", w: "#f2f4fa", g: "#aab4c8", b: "#6ab8ff", o: "#ff9a4a", p: "#f7a6c8", e: "#7fcf6a", d: "#3a3744", k: "#7a7686" };
+  const ICON_COLORS = { y: "#ffd25a", w: "#f2f4fa", g: "#aab4c8", b: "#6ab8ff", o: "#ff9a4a", p: "#f7a6c8", e: "#7fcf6a", d: "#3a3744", k: "#7a7686", v: "#b88aff" };
+  // A moon icon drawn for tonight's phase (age in days, 0 = new).
+  function moonIcon(age) {
+    const p = age / 29.530588853, k = Math.cos(2 * Math.PI * p);
+    const rows = [];
+    for (let y = 0; y < 12; y++) {
+      let r = "";
+      for (let x = 0; x < 12; x++) {
+        const nx = (x - 5.5) / 5, ny = (y - 5.5) / 5;
+        if (nx * nx + ny * ny > 1) { r += "."; continue; }
+        const w = Math.sqrt(1 - ny * ny);
+        const lit = p < 0.5 ? nx > k * w : nx < -k * w;
+        r += lit ? "w" : "d";
+      }
+      rows.push(r);
+    }
+    ICONS.moonphase = rows;
+    return "moonphase";
+  }
+  function moonPhase(age) {
+    const names = [[1.85, "New moon"], [5.54, "Waxing crescent"], [9.23, "First quarter"], [12.92, "Waxing gibbous"],
+      [16.61, "Full moon"], [20.3, "Waning gibbous"], [23.99, "Last quarter"], [27.68, "Waning crescent"], [30, "New moon"]];
+    const name = names.find((n) => age < n[0])[1];
+    const lit = Math.round((1 - Math.cos(2 * Math.PI * age / 29.530588853)) / 2 * 100);
+    return { name: name, lit: lit };
+  }
+
+  // The Forgotten Realms calendar (Calendar of Harptos): twelve months of 30
+  // days with festival days between some of them. Hammer 1 is January 1.
+  const HARPTOS = [["Hammer", "Deepwinter"], ["Midwinter"], ["Alturiak", "the Claw of Winter"], ["Ches", "the Claw of the Sunsets"],
+    ["Tarsakh", "the Claw of the Storms"], ["Greengrass"], ["Mirtul", "the Melting"], ["Kythorn", "the Time of Flowers"],
+    ["Flamerule", "Summertide"], ["Midsummer"], ["Shieldmeet"], ["Eleasis", "Highsun"], ["Eleint", "the Fading"], ["Highharvestide"],
+    ["Marpenoth", "Leaffall"], ["Uktar", "the Rotting"], ["Feast of the Moon"], ["Nightal", "the Drawing Down"]];
+  function harptos(t) {
+    const y = t.getFullYear();
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    let d = dayDiff(new Date(y, 0, 1), t); // 0-based day of the year
+    for (const m of HARPTOS) {
+      const len = m.length === 2 ? 30 : m[0] === "Shieldmeet" && !leap ? 0 : 1;
+      if (d < len) return m.length === 2 ? { day: d + 1, month: m[0], nick: m[1] } : { festival: m[0] };
+      d -= len;
+    }
+    return null;
+  }
+  function harptosText(t) {
+    const h = harptos(t);
+    if (!h) return "";
+    const dr = t.getFullYear() - 534; // 2026 is 1492 DR, the year of Baldur's Gate 3
+    if (h.festival) return "<b>" + h.festival + "</b>, " + dr + " DR";
+    return "<b>" + h.day + " " + h.month + "</b>, " + h.nick;
+  }
   function icon(name) {
     const rows = ICONS[name] || ICONS.cloud;
     let s = '<svg viewBox="0 0 12 12" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">';
@@ -483,6 +546,10 @@
 
   // ---------- scene ----------
   const fx = new window.Scene.FX($("fx"));
+  // Rare moments (a cat on the wall, a goblin peeking out) drawn on the same layer.
+  const moments = new window.Moments();
+  moments.every = CFG.momentEvery || [4, 9];
+  fx.after = (ctx, dt) => moments.draw(ctx, dt, state.momentShade || 0);
   const procCtx = $("procedural").getContext("2d");
 
   async function loadManifest() {
@@ -709,7 +776,8 @@
     // slow day-to-night drift within a scene fades.
     $("scene").classList.toggle("instant", !!pick && pick.id !== state.sceneKey);
     $("art-night").style.opacity = pick && !single ? (1 - state.daylight).toFixed(3) : 0;
-    $("tint-gold").style.opacity = (state.golden * (single ? 0.4 : 0.9)).toFixed(3);
+    $("tint-gold").style.opacity = (state.golden * (single ? 0.4 : 1)).toFixed(3);
+    $("tint-blue").style.opacity = (state.blue * (single ? 0.3 : 0.85)).toFixed(3);
     $("tint-night").style.opacity = pick ? ((1 - state.daylight) * (single ? 0.1 : 0.18)).toFixed(3) : 0;
 
     const effects = sceneEffects(pick, season, wcat);
@@ -717,6 +785,17 @@
     if (state.debug) window.__tv = { sceneEffects: sceneEffects, CFG: CFG };
     state.deco = decoTheme(pick, season, wcat);
     applyDeco();
+    // Moments: darker sprites at night so they sit in the art.
+    const night = 1 - state.daylight;
+    state.momentShade = !pick ? 0 : pick.single ? 0.45 : pick.indoor ? night * 0.3 : night * 0.4;
+    moments.ok = (m) => {
+      if (m.when === "night" && !(single || state.daylight < 0.35)) return false;
+      if (m.when === "day" && (single || state.daylight < 0.65)) return false;
+      if (m.weather && m.weather.indexOf(wcat || "clear") < 0) return false;
+      return true;
+    };
+    moments.set(pick ? (pick.moments || (CFG.moments || {})[pick.id] || []) : [], pick ? pick.id : "");
+    if (state.booted) renderHeadline();
     syncStation();
   }
 
@@ -1137,7 +1216,7 @@
   }
 
   // ---------- preview controls (browser only) ----------
-  const PREVIEW_TIMES = ["08:30", "12:30", "16:10", "16:40", "21:00"];
+  const PREVIEW_TIMES = ["07:00", "08:30", "12:30", "16:10", "16:40", "17:00", "21:00", "01:30"];
   function previewKey(k) {
     const key = k.toLowerCase();
     if (key === "s") {
@@ -1163,6 +1242,10 @@
     if (key === "l") {
       setLook(state.look % 3 + 1);
       toast("Design " + state.look + " of 3");
+      return true;
+    }
+    if (key === "r") {
+      toast(moments.play() ? "A rare moment" : "No moment fits right now");
       return true;
     }
     if (key === "d") {
@@ -1194,7 +1277,7 @@
   function showPreviewHelp() {
     const h = $("preview-help");
     h.innerHTML = "<div><b>← →</b>move  <b>Enter</b>open</div><div><b>↑</b>music button</div><div><b>A</b>idle screen</div>" +
-      "<div><b>L</b>try design 1, 2, 3</div><div><b>I</b>info style</div><div><b>N</b>music button style</div><div><b>D</b>tile decoration</div><div><b>A</b>then <b>← →</b>change scene</div>" +
+      "<div><b>L</b>try design 1, 2, 3</div><div><b>I</b>info style</div><div><b>N</b>music button style</div><div><b>D</b>tile decoration</div><div><b>R</b>rare moment now</div><div><b>A</b>then <b>← →</b>change scene</div>" +
       "<div><b>S</b>change season</div><div><b>W</b>change weather</div><div><b>T</b>change time of day</div><div><b>M</b>music on/off</div>";
     h.hidden = false;
     setTimeout(() => h.classList.add("faded"), 12000);
@@ -1211,7 +1294,28 @@
       " | ready " + audio.readyState + " | " + (audio.currentSrc || audio.src || "no stream") +
       (musicLog.length ? "\n" + musicLog.join("\n") : "");
   }
+  // Late-night dimming, and the slow drift that keeps the TV from burning in.
+  let lastCare = "";
+  function nightCare() {
+    const t = now();
+    const key = state.mode + Math.floor(t.getTime() / 60000) + (state.timeOverride || "");
+    if (key === lastCare) return;
+    lastCare = key;
+    const L = CFG.lateDim || { from: 0, to: 6, brightness: 0.45 };
+    const h = t.getHours() + t.getMinutes() / 60;
+    const late = L.from < L.to ? h >= L.from && h < L.to : h >= L.from || h < L.to;
+    const st = $("stage");
+    st.classList.toggle("late", late);
+    st.style.setProperty("--late", L.brightness);
+    st.style.setProperty("--fade", state.timeOverride ? "1s" : "90s"); // previews change at once
+    const mi = Math.floor(Date.now() / 60000);
+    const amp = state.mode === "ambient" ? 22 : 8;
+    st.style.setProperty("--dx", Math.round(Math.sin(mi / 9) * amp) + "px");
+    st.style.setProperty("--dy", Math.round(Math.sin(mi / 13 + 1) * amp * 0.6) + "px");
+  }
+
   function tick() {
+    nightCare();
     if (state.debug) renderDebug();
     renderClock();
     idleCheck();
@@ -1228,11 +1332,14 @@
     state.loc = await resolveLocation();
     applyScene();
     renderHeadline();
+    state.booted = true;
     fx.start();
     try { state.weather = JSON.parse(localStorage.getItem("wx") || "null"); } catch (e) { /* ignore */ }
     renderWeather();
     updateWeather();
     if (isPreview) showPreviewHelp();
+    // ?moment=N plays that scene's moment N right away (for previews).
+    if (params.get("moment") != null) setTimeout(() => moments.play(+params.get("moment")), 800);
     if (state.music) playMusic();
 
     setInterval(tick, 1000);

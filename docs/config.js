@@ -5,6 +5,9 @@ window.TV_CONFIG = {
   // Minutes without a button press before the idle screen takes over.
   idleMinutes: 5,
 
+  // Late-night dimming: from and to are hours (0 = midnight), brightness 0-1.
+  lateDim: { from: 0, to: 6, brightness: 0.45 },
+
   // Which design to show (1, 2 or 3). Preview links can add ?look=2.
   look: 1,
 
@@ -30,6 +33,10 @@ window.TV_CONFIG = {
 
   // Used if a season's station will not play.
   fallbackStation: "groovesalad",
+
+  // Forgotten Realms date in the info rows: "fantasy" (on fantasy scenes),
+  // "always", or "off".
+  fantasyCalendar: "fantasy",
 
   // Share of days that get a fantasy scene.
   fantasyShare: 0.25,
@@ -222,4 +229,154 @@ window.TV_CONFIG = {
         { type: "glow", at: [[1368, 624, 45], [1490, 720, 45], [866, 636, 40], [1760, 960, 45], [1652, 596, 40]], color: "255,190,100" },
         { type: "shimmer", rect: [0, 780, 1300, 300], count: 26, color: "230,230,255" }] },
   ],
+  // Rare moments: every few minutes, something small happens in the scene.
+  // Minutes between moments (a random wait between the two numbers).
+  momentEvery: [4, 9],
+
+  // Each scene's moments. Unlike "details", positions here are on a 480x270
+  // grid (a quarter of the screen): [x, y] is where a creature's feet are.
+  //   walk:  sprite goes from -> to ("back" returns after a pause; "hop" bounces)
+  //   fly:   sprite crosses the sky; perch: fades in at a spot, blinks, leaves
+  //   peek:  slides out from behind something ("clip" is the visible area)
+  //   eyes, wisp, streak (shooting star), jump (fish), burst (sparks), puff,
+  //   fireworks, flock (bats), serpent, tentacle
+  //   when:  "day" or "night" only; weather: only in these conditions
+  moments: {
+    "christmas-1": [
+      { kind: "walk", sprite: "cat", from: [-12, 262], to: [150, 262], back: true, pause: 6, speed: 16, scale: 2 },
+      { kind: "burst", at: [292, 192], times: 2, every: 1.4, n: 14, color: "#ffc060" },
+    ],
+    "christmas-2": [
+      { kind: "perch", sprite: "cardinal", at: [452, 221], hold: 10, when: "day" },
+      { kind: "walk", sprite: "squirrel", from: [-10, 236], to: [180, 230], back: true, pause: 3, hop: true, speed: 28, step: 0.12, when: "day" },
+      { kind: "walk", sprite: "blackcat", from: [-12, 238], to: [200, 232], back: true, pause: 4, speed: 12, when: "night" },
+    ],
+    "christmas-3": [
+      { kind: "walk", sprite: "deer", from: [-14, 212], to: [110, 206], back: true, pause: 8, speed: 9, step: 0.3 },
+      { kind: "walk", sprite: "fox", from: [-20, 256], to: [150, 252], back: true, pause: 3, speed: 22, scale: 2 },
+      { kind: "fly", sprite: "sleigh", from: [180, 44], to: [330, 8], speed: 22, clip: [202, 0, 130, 70], when: "night", weather: ["clear", "cloudy", "snow"] },
+      { kind: "streak", rect: [215, 2, 90, 30], when: "night", weather: ["clear"] },
+    ],
+    "winter-1": [
+      { kind: "walk", sprite: "fox", from: [-16, 192], to: [496, 188], speed: 18 },
+      { kind: "streak", rect: [220, 5, 240, 50], when: "night", weather: ["clear"] },
+    ],
+    "winter-2": [
+      { kind: "perch", sprite: "cardinal", at: [338, 171], hold: 10, when: "day" },
+      { kind: "perch", sprite: "owl", at: [430, 108], hold: 10, when: "night" },
+    ],
+    "winter-3": [
+      { kind: "walk", sprite: "rabbit", from: [-14, 254], to: [300, 250], hop: true, speed: 26, step: 0.35, scale: 2 },
+      { kind: "perch", sprite: "cardinal", at: [186, 204], hold: 9, when: "day" },
+    ],
+    "spring-1": [
+      { kind: "walk", sprite: "duck", from: [360, 202], to: [-10, 214], speed: 7, step: 0.6 },
+      { kind: "jump", at: [150, 205], when: "day" },
+    ],
+    "spring-2": [
+      { kind: "walk", sprite: "cat", from: [-16, 264], to: [250, 264], back: true, pause: 6, speed: 16, scale: 2 },
+    ],
+    "spring-3": [
+      { kind: "walk", sprite: "rabbit", from: [-10, 198], to: [140, 192], back: true, pause: 5, hop: true, speed: 18, step: 0.35 },
+      { kind: "jump", at: [232, 244], color: "#c8a070" },
+    ],
+    "summer-1": [
+      { kind: "fireworks", rect: [195, 22, 50, 35], when: "night", weather: ["clear", "cloudy"] },
+      { kind: "perch", sprite: "cardinal", at: [214, 157], hold: 9, when: "day" },
+    ],
+    "summer-2": [
+      { kind: "walk", sprite: "sailboat", from: [60, 135], to: [300, 135], speed: 4, step: 99 },
+      { kind: "jump", at: [140, 190], when: "day" },
+      { kind: "fireworks", rect: [330, 50, 100, 40], when: "night", weather: ["clear", "cloudy"] },
+    ],
+    "summer-3": [
+      { kind: "jump", at: [90, 188] },
+      { kind: "walk", sprite: "duck", from: [-10, 168], to: [120, 172], back: true, pause: 6, speed: 6, step: 0.6, when: "day" },
+    ],
+    "fall-1": [
+      { kind: "walk", sprite: "squirrel", from: [-14, 262], to: [110, 262], back: true, pause: 3, hop: true, speed: 36, step: 0.12, when: "day", scale: 2 },
+      { kind: "walk", sprite: "raccoon", from: [-20, 264], to: [120, 264], back: true, pause: 5, speed: 14, when: "night", scale: 2 },
+    ],
+    "fall-2": [
+      { kind: "walk", sprite: "squirrel", from: [214, 148], to: [284, 148], back: true, pause: 4, hop: true, speed: 30, step: 0.12, when: "day", scale: 2, pal: { o: "#8e8c94", w: "#ecebef" } },
+      { kind: "walk", sprite: "deer", from: [-14, 205], to: [85, 208], back: true, pause: 8, speed: 9, step: 0.3, clip: [0, 0, 196, 270] },
+    ],
+    "fall-3": [
+      { kind: "walk", sprite: "deer", from: [-14, 196], to: [115, 200], back: true, pause: 9, speed: 9, step: 0.3 },
+      { kind: "walk", sprite: "rabbit", from: [-10, 232], to: [180, 228], hop: true, back: true, pause: 3, speed: 18, step: 0.35, when: "day" },
+    ],
+    "halloween-1": [
+      { kind: "walk", sprite: "blackcat", from: [-12, 191], to: [150, 191], back: true, pause: 6, speed: 11 },
+      { kind: "perch", sprite: "owl", at: [447, 110], hold: 10, when: "night" },
+      { kind: "perch", sprite: "ghost", at: [318, 108], hold: 5, alpha: 0.55, when: "night" },
+    ],
+    "halloween-2": [
+      { kind: "perch", sprite: "crow", at: [440, 158], hold: 10 },
+      { kind: "walk", sprite: "rabbit", from: [-10, 175], to: [200, 172], back: true, pause: 4, hop: true, speed: 18, step: 0.35 },
+    ],
+    "halloween-3": [
+      { kind: "walk", sprite: "blackcat", from: [-16, 264], to: [220, 264], back: true, pause: 5, speed: 16, scale: 2 },
+      { kind: "walk", sprite: "raccoon", from: [450, 256], to: [270, 256], back: true, pause: 5, speed: 14, clip: [0, 0, 422, 270], when: "night", scale: 2 },
+    ],
+    "thanksgiving-1": [
+      { kind: "walk", sprite: "cat", from: [-16, 264], to: [150, 264], back: true, pause: 6, speed: 16, scale: 2 },
+      { kind: "perch", sprite: "cardinal", at: [262, 137], hold: 9, when: "day" },
+    ],
+    "thanksgiving-2": [
+      { kind: "walk", sprite: "turkey", from: [-20, 228], to: [150, 222], back: true, pause: 6, speed: 12, step: 0.3, scale: 2 },
+      { kind: "perch", sprite: "crow", at: [356, 212], hold: 9, when: "day" },
+    ],
+    "thanksgiving-3": [
+      { kind: "peek", sprite: "catpeek", at: [184, 229], dir: "up", dist: 7, hold: 5, clip: [0, 0, 480, 229], scale: 2 },
+    ],
+    "fantasy-1": [
+      { kind: "walk", sprite: "mouse", from: [490, 252], to: [-10, 256], speed: 30, step: 0.1, scale: 2 },
+      { kind: "eyes", at: [40, 200], color: "#ffd84a" },
+    ],
+    "fantasy-2": [
+      { kind: "tentacle", at: [425, 222] },
+      { kind: "fly", sprite: "dragon", from: [-50, 60], to: [540, 22], speed: 30, step: 0.35, bob: 2, scale: 2 },
+    ],
+    "fantasy-3": [
+      { kind: "eyes", at: [336, 128], color: "#ff5a3a", gap: 4 },
+      { kind: "flock", at: [338, 140], count: 8 },
+    ],
+    "fantasy-4": [
+      { kind: "peek", sprite: "goblin", at: [255, 178], dir: "left", dist: 12, hold: 5, clip: [200, 100, 66, 72], scale: 2 },
+      { kind: "burst", at: [314, 165], times: 3, every: 0.9, n: 18 },
+    ],
+    "fantasy-5": [
+      { kind: "wisp", from: [190, 210], to: [430, 120], speed: 10 },
+      { kind: "perch", sprite: "stag", at: [400, 212], hold: 9, alpha: 0.85, glowColor: "#bfe0ff" },
+    ],
+    "fantasy-6": [
+      { kind: "streak", rect: [215, 5, 170, 55] },
+      { kind: "perch", sprite: "owl", at: [452, 62], hold: 10 },
+      { kind: "eyes", at: [407, 221], color: "#ffd84a", gap: 6 },
+    ],
+    "fantasy-7": [
+      { kind: "walk", sprite: "mouse", from: [-14, 264], to: [250, 262], back: true, pause: 2, speed: 30, step: 0.1, scale: 2 },
+      { kind: "puff", at: [204, 173], colors: ["#7fe08a", "#b88aff"] },
+    ],
+    "fantasy-8": [
+      { kind: "perch", sprite: "stag", at: [215, 206], hold: 9, alpha: 0.85, glowColor: "#bfe0ff" },
+      { kind: "wisp", from: [300, 200], to: [460, 110], speed: 10, color: "#c8ffb0" },
+    ],
+    "fantasy-christmas": [
+      { kind: "fly", sprite: "sleigh", from: [-40, 48], to: [520, 10], speed: 26 },
+      { kind: "walk", sprite: "fox", from: [-20, 256], to: [150, 256], back: true, pause: 4, speed: 22, scale: 2 },
+    ],
+    "fantasy-halloween": [
+      { kind: "fly", sprite: "ghost", from: [255, 205], to: [335, 150], speed: 8, alpha: 0.6, bob: 2, step: 0.5 },
+      { kind: "perch", sprite: "crow", at: [402, 110], hold: 9 },
+    ],
+    "fantasy-spring": [
+      { kind: "wisp", from: [170, 220], to: [380, 150], speed: 10 },
+      { kind: "eyes", at: [455, 150], color: "#c8ff8a" },
+    ],
+    "fantasy-summer": [
+      { kind: "serpent", from: [105, 152], to: [205, 156], speed: 7 },
+      { kind: "streak", rect: [215, 5, 90, 35] },
+    ],
+  },
 };

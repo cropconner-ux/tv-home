@@ -562,6 +562,7 @@
     }
     }
     ctx.globalAlpha = 1;
+    if (this.after) this.after(ctx, dt);
     requestAnimationFrame(this._tick);
   };
 
