@@ -231,7 +231,7 @@
     this.key = key;
     this.types = types;
     this.parts = [];
-    const counts = { snow: 140, rain: 160, leaves: 26, petals: 34, fireflies: 28, sparkle: 26 };
+    const counts = { snow: 140, rain: 160, leaves: 26, petals: 34, fireflies: 28, sparkle: 26, embers: 34, runes: 18 };
     types.forEach((t) => {
       for (let i = 0; i < (counts[t] || 0); i++) this.parts.push(this.spawn(t, true));
     });
@@ -249,6 +249,15 @@
       case "petals": p.vy = 6 + R() * 8; p.vx = 8 + R() * 8; p.sway = 8; p.color = R() < 0.5 ? "#f7b6cf" : "#fde2ec"; break;
       case "fireflies": p.y = H * 0.45 + R() * H * 0.55; p.vx = 0; p.vy = 0; p.phase = R() * 6.28; break;
       case "sparkle": p.y = R() * H * 0.5; p.phase = R() * 6.28; p.speed = 0.6 + R() * 1.4; break;
+      case "embers":
+        p.x = W * 0.35 + R() * W * 0.65; p.y = anywhere ? R() * H : H + 2;
+        p.vy = -(8 + R() * 14); p.sway = 6 + R() * 8; p.life = 0; p.max = 4 + R() * 6;
+        break;
+      case "runes":
+        p.x = W * 0.35 + R() * W * 0.65; p.y = anywhere ? H * 0.3 + R() * H * 0.7 : H + 2;
+        p.vy = -(3 + R() * 5); p.phase = R() * 6.28;
+        p.color = R() < 0.7 ? "120,220,255" : "190,140,255";
+        break;
     }
     return p;
   };
@@ -307,6 +316,25 @@
           }
           break;
         }
+        case "embers": {
+          p.y += p.vy * dt;
+          p.x += Math.sin(p.t * 2 + i) * p.sway * dt;
+          const life = 1 - p.t / p.max;
+          const a = Math.max(0, life) * (0.55 + 0.45 * Math.sin(p.t * 9 + i));
+          ctx.fillStyle = "rgba(255," + (140 + Math.round(life * 80)) + ",60," + a.toFixed(3) + ")";
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+          break;
+        }
+        case "runes": {
+          p.y += p.vy * dt;
+          p.x += Math.sin(p.t * 0.7 + p.phase) * 4 * dt;
+          const a = 0.35 + 0.35 * Math.sin(p.t * 1.5 + p.phase);
+          ctx.fillStyle = "rgba(" + p.color + "," + (a * 0.3).toFixed(3) + ")";
+          ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3);
+          ctx.fillStyle = "rgba(" + p.color + "," + a.toFixed(3) + ")";
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+          break;
+        }
         case "sparkle": {
           const a = Math.pow(Math.max(0, Math.sin(p.t * p.speed + p.phase)), 6) * (0.25 + night * 0.75);
           if (a > 0.02) {
@@ -320,6 +348,10 @@
           if (a === 0 && Math.random() < 0.002) { p.x = Math.random() * W; p.y = Math.random() * H * 0.5; }
           break;
         }
+      }
+      if (p.type === "embers" || p.type === "runes") {
+        if (p.y < -4 || (p.max && p.t > p.max)) { this.parts[i] = this.spawn(p.type, false); }
+        continue;
       }
       if (p.y > H + 4 || p.x > W + 6 || p.x < -6 || (p.type === "fireflies" && p.y > H + 2)) {
         if (p.type === "fireflies") { p.x = Math.random() * W; p.y = H * 0.5 + Math.random() * H * 0.45; p.vx = p.vy = 0; }

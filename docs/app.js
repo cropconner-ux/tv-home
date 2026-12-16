@@ -34,6 +34,7 @@
     sceneKey: "",
     timeOverride: params.get("time"),     // "HH:MM" for previews
     seasonOverride: params.get("season"),
+    weatherOverride: params.get("weather"),
     lastInput: Date.now(),
     song: "",
   };
@@ -338,6 +339,62 @@
     } catch (e) { state.manifest = {}; }
   }
 
+  // Weather in one word, for matching scenes to conditions outside.
+  function weatherCat() {
+    if (state.weatherOverride) return state.weatherOverride;
+    const w = state.weather;
+    if (!w) return "unknown";
+    const c = w.code;
+    if (c >= 95) return "storm";
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "snow";
+    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "rain";
+    if (c === 45 || c === 48) return "fog";
+    if (c === 3) return "cloudy";
+    return "clear";
+  }
+
+  function hashStr(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+
+  // Pick a scene for this season, weather and time slot.
+  // Scenes tagged for today's weather are 4x as likely, scenes that "avoid"
+  // today's weather are skipped, and fantasy scenes make up about
+  // CFG.fantasyShare of picks. The pick holds steady for a whole slot unless
+  // the season or the weather changes.
+  function chooseScene(season, wcat, slot) {
+    const key = season + "|" + wcat + "|" + slot;
+    if (state.pickKey === key) return state.pick;
+    const have = new Set(state.manifest.scenes || []);
+    const fits = (s) => have.has(s.id) &&
+      (s.seasons.indexOf("all") >= 0 || s.seasons.indexOf(season) >= 0) &&
+      (s.avoid || []).indexOf(wcat) < 0;
+    const cands = CFG.scenes.filter(fits);
+    if (!cands.length) { state.pickKey = key; state.pick = null; return null; }
+
+    const weight = (s) => ((s.weather || []).indexOf(wcat) >= 0 ? 4 : 1);
+    const isF = (s) => s.group === "fantasy";
+    const wS = cands.filter((s) => !isF(s)).reduce((a, s) => a + weight(s), 0);
+    const wF = cands.filter(isF).reduce((a, s) => a + weight(s), 0);
+    const share = CFG.fantasyShare;
+    const fScale = wS && wF ? (wS * share / (1 - share)) / wF : 1;
+
+    let pool = cands;
+    // Don't show the same scene twice in a row if there is a choice.
+    if (state.pick && cands.length > 1) pool = cands.filter((s) => s.id !== state.pick.id);
+    const ws = pool.map((s) => weight(s) * (isF(s) ? fScale : 1));
+    const total = ws.reduce((a, b) => a + b, 0);
+    let r = (hashStr(key) % 100000) / 100000 * total;
+    let pick = pool[pool.length - 1];
+    for (let i = 0; i < pool.length; i++) { r -= ws[i]; if (r <= 0) { pick = pool[i]; break; } }
+
+    state.pickKey = key;
+    state.pick = pick;
+    return pick;
+  }
+
   function applyScene() {
     updateSun();
     const t = now();
@@ -349,12 +406,15 @@
     // Text needs more backing on bright daytime art.
     document.documentElement.style.setProperty("--scrim", (0.32 + state.daylight * 0.22).toFixed(2));
 
-    const list = state.manifest[season] || [];
+    const wcat = weatherCat();
     const slot = Math.floor(t.getTime() / (CFG.sceneRotateMinutes * 60000));
-    if (list.length) {
-      const pick = list[slot % list.length];
-      const key = season + ":" + pick.day;
-      if (key !== state.sceneKey) swapArt(pick, key);
+    const pick = chooseScene(season, wcat, slot);
+    const ext = state.manifest.ext || "webp";
+    if (pick) {
+      const files = pick.single
+        ? { day: pick.id + "." + ext, night: pick.id + "." + ext }
+        : { day: pick.id + "-day." + ext, night: pick.id + "-night." + ext };
+      if (pick.id !== state.sceneKey && pick.id !== state.pendingKey) swapArt(files, pick.id);
       $("procedural").style.display = "none";
     } else {
       state.sceneKey = "";
@@ -363,27 +423,28 @@
       $("procedural").style.display = "";
       window.Scene.drawProcedural(procCtx, { season, daylight: state.daylight, golden: state.golden, seed: slot });
     }
-    $("art-night").style.opacity = list.length ? (1 - state.daylight).toFixed(3) : 0;
-    $("tint-gold").style.opacity = (state.golden * 0.9).toFixed(3);
-    $("tint-night").style.opacity = list.length ? ((1 - state.daylight) * 0.18).toFixed(3) : 0;
+    const single = pick && pick.single;
+    $("art-night").style.opacity = pick && !single ? (1 - state.daylight).toFixed(3) : 0;
+    $("tint-gold").style.opacity = (state.golden * (single ? 0.4 : 0.9)).toFixed(3);
+    $("tint-night").style.opacity = pick ? ((1 - state.daylight) * (single ? 0.1 : 0.18)).toFixed(3) : 0;
 
-    // Effects follow the season, plus real snow or rain outside.
-    const effects = (CFG.seasons[season].effects || []).slice();
-    const w = state.weather;
-    if (w) {
-      const snowing = (w.code >= 71 && w.code <= 77) || w.code === 85 || w.code === 86;
-      const raining = (w.code >= 51 && w.code <= 67) || (w.code >= 80 && w.code <= 82) || w.code >= 95;
-      if (snowing && effects.indexOf("snow") < 0) effects.push("snow");
-      if (raining) { effects.push("rain"); ["petals", "fireflies"].forEach((e) => { const i = effects.indexOf(e); if (i >= 0) effects.splice(i, 1); }); }
+    // Effects: the scene's own if it has them, else the season's,
+    // plus whatever is really happening outside.
+    const effects = ((pick && pick.effects) || CFG.seasons[season].effects || []).slice();
+    if (wcat === "snow" && effects.indexOf("snow") < 0) effects.push("snow");
+    if ((wcat === "rain" || wcat === "storm") && !(pick && pick.indoor)) {
+      if (effects.indexOf("rain") < 0) effects.push("rain");
+      ["petals", "fireflies"].forEach((e) => { const i = effects.indexOf(e); if (i >= 0) effects.splice(i, 1); });
     }
     fx.set(effects, state.daylight);
     syncStation();
   }
 
-  function swapArt(pick, key) {
+  function swapArt(files, key) {
     const art = $("art");
     const day = new Image(), night = new Image();
     let loaded = 0;
+    state.pendingKey = key;
     const done = () => {
       if (++loaded < 2) return;
       art.classList.add("fading");
@@ -392,13 +453,14 @@
         $("art-night").src = night.src;
         $("art-day").style.opacity = 1;
         state.sceneKey = key;
+        state.pendingKey = "";
         art.classList.remove("fading");
       }, state.sceneKey ? 1600 : 0);
     };
     day.onload = night.onload = done;
     day.onerror = night.onerror = done;
-    day.src = "art/" + pick.day;
-    night.src = "art/" + pick.night;
+    day.src = "art/" + files.day;
+    night.src = "art/" + files.night;
   }
 
   // ---------- music ----------
@@ -692,12 +754,19 @@
       return true;
     }
     if (key === "m") { toggleMusic(); return true; }
+    if (key === "w") {
+      const ws = [null, "clear", "cloudy", "rain", "storm", "snow", "fog"];
+      state.weatherOverride = ws[(ws.indexOf(state.weatherOverride || null) + 1) % ws.length];
+      applyScene();
+      toast("Weather: " + (state.weatherOverride || "real"));
+      return true;
+    }
     return false;
   }
   function showPreviewHelp() {
     const h = $("preview-help");
     h.innerHTML = "<div><b>← →</b>move  <b>Enter</b>open</div><div><b>A</b>idle screen</div>" +
-      "<div><b>S</b>change season</div><div><b>T</b>change time of day</div><div><b>M</b>music on/off</div>";
+      "<div><b>S</b>change season</div><div><b>W</b>change weather</div><div><b>T</b>change time of day</div><div><b>M</b>music on/off</div>";
     h.hidden = false;
     setTimeout(() => h.classList.add("faded"), 12000);
   }

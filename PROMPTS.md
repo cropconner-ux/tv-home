@@ -186,7 +186,7 @@ Reply "ready" and wait for my first scene.
 
 **fantasy-1**
 ```
-Scene: a candlelit tavern corner after hours. A heavy wooden table holds an unrolled hand-drawn map, scattered polyhedral dice, a tankard and a dagger. A stone hearth glows on the right, with weapons and a shield mounted above it. A rain-streaked window shows a dark night.
+Scene: inside a candlelit fantasy tavern late at night, seen from a quiet corner seat. Heavy timber beams, a roaring stone hearth on the right, iron chandeliers with dripping candles, barrels stacked behind a long wooden bar, and a rain-streaked window showing a dark night. Warm firelight and deep shadows, as if you just sat down to rest after a long journey.
 ```
 
 **fantasy-2**
@@ -201,7 +201,7 @@ Scene: the entrance to an ancient dungeon carved into a mountainside. Two torche
 
 **fantasy-4**
 ```
-Scene: a huge dragon sleeping curled around a glittering hoard of gold coins, goblets and gems inside a vast cavern. Shafts of moonlight from a crack in the cavern ceiling and a faint warm glow from the treasure. Peaceful, the dragon is asleep.
+Scene: a vast dwarven forge hall carved deep inside a mountain. Rivers of glowing molten metal run in stone channels, huge anvils and hammers rest by a roaring furnace, carved stone pillars rise into darkness, and chains and lanterns hang from the ceiling. Warm orange glow against cool dark stone.
 ```
 
 **fantasy-5**
