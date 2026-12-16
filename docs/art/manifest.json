@@ -1,1 +1,14 @@
-{ "ext": "webp", "scenes": [] }
+{
+ "ext": "webp",
+ "scenes": [
+  "fall-1",
+  "fall-3",
+  "halloween-2",
+  "thanksgiving-2",
+  "fantasy-4",
+  "fantasy-6",
+  "fantasy-7",
+  "fantasy-8",
+  "fantasy-christmas"
+ ]
+}
