@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="stage" class="mode-home look-1">
+<div id="stage" class="mode-home look-1 info-line music-1">
   <div id="scene">
     <canvas id="procedural" width="384" height="216"></canvas>
     <div id="art">
@@ -41,8 +41,10 @@
     <div id="row"></div>
 
     <div id="music" class="paused">
-      <span class="eq"><i></i><i></i><i></i><i></i></span>
-      <span id="music-text">Music</span>
+      <span class="mi eq"><i></i><i></i><i></i><i></i></span>
+      <span class="mi note"></span>
+      <span class="mi record"></span>
+      <span id="music-text"></span>
     </div>
   </div>
 
@@ -59,6 +61,7 @@
 
 <script src="config.js"></script>
 <script src="scene.js"></script>
+<script src="deco.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -38,7 +38,10 @@
     lastInput: Date.now(),
     look: +(params.get("look") || localStorage.getItem("look") || CFG.look || 1),
     weatherTried: false,
+    infoStyle: params.get("info") || localStorage.getItem("infoStyle") || CFG.infoStyle || "line",
+    musicStyle: params.get("musicstyle") || localStorage.getItem("musicStyle") || CFG.musicStyle || 1,
     musicBlocked: false,
+    debug: params.get("debug") === "1",
   };
 
   // ---------- stage scaling ----------
@@ -52,6 +55,8 @@
   // ---------- time ----------
   function now() {
     const d = new Date();
+    const day = params.get("date"); // "YYYY-MM-DD" for previews
+    if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) { const [y, mo, da] = day.split("-").map(Number); d.setFullYear(y, mo - 1, da); }
     if (state.timeOverride) {
       const [h, m] = state.timeOverride.split(":").map(Number);
       d.setHours(h, m || 0, 0, 0);
@@ -130,6 +135,44 @@
       ["New Year's Eve", new Date(y, 11, 31)],
     ];
   }
+  // Other dates worth a heads-up: more holidays, first days of the seasons,
+  // and the clock changes. Season dates are close enough (+/- a day).
+  function events(y) {
+    return holidays(y).map((h) => ({ name: h[0], date: h[1], icon: "calendar", kind: "holiday" })).concat([
+      { name: "MLK Day", date: nthWeekday(y, 0, 1, 3), icon: "calendar", kind: "holiday" },
+      { name: "Presidents' Day", date: nthWeekday(y, 1, 1, 3), icon: "calendar", kind: "holiday" },
+      { name: "Mother's Day", date: nthWeekday(y, 4, 0, 2), icon: "calendar", kind: "holiday" },
+      { name: "Father's Day", date: nthWeekday(y, 5, 0, 3), icon: "calendar", kind: "holiday" },
+      { name: "spring", date: new Date(y, 2, 20), icon: "flower", kind: "season" },
+      { name: "summer", date: new Date(y, 5, 21), icon: "sun", kind: "season" },
+      { name: "fall", date: new Date(y, 8, 22), icon: "leaf", kind: "season" },
+      { name: "winter", date: new Date(y, 11, 21), icon: "flake", kind: "season" },
+      { name: "forward", date: nthWeekday(y, 2, 0, 2), icon: "clock", kind: "clock" },
+      { name: "back", date: nthWeekday(y, 10, 0, 1), icon: "clock", kind: "clock" },
+    ]).sort((a, b) => a.date - b.date);
+  }
+  // The date worth a heads-up: a holiday in the next two weeks wins,
+  // otherwise whatever comes first (holidays up to 60 days out, the rest 21).
+  function nextEvent(t) {
+    const all = events(t.getFullYear()).concat(events(t.getFullYear() + 1))
+      .map((e) => Object.assign({ days: dayDiff(t, e.date) }, e))
+      .filter((e) => e.days >= 0 && !(e.kind === "holiday" && e.days === 0)) // today's holiday is in the greeting
+      .filter((e) => e.days <= (e.kind === "holiday" ? 60 : 21));
+    return all.find((e) => e.kind === "holiday" && e.days <= 14) || all[0] || null;
+  }
+  function eventText(e) {
+    const when = e.days === 0 ? "today" : e.days === 1 ? "tomorrow" : "in " + e.days + " days";
+    if (e.kind === "season") return e.days === 0 ? "First day of <b class=\"hl\">" + e.name + "</b>" : cap(e.name) + " starts <b class=\"hl\">" + when + "</b>";
+    if (e.kind === "clock") return "Clocks " + (e.name === "forward" ? "spring forward " : "fall back ") + "<b class=\"hl\">" + when + "</b>";
+    if (e.days === 1) return esc(cap(e.name)) + " is <b class=\"hl\">tomorrow</b>";
+    return "<b class=\"hl\">" + e.days + " days</b> to " + esc(e.name);
+  }
+  // Moon age in days (0 new, ~14.8 full).
+  function moonAge(t) {
+    const syn = 29.530588853;
+    const days = (t.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000;
+    return ((days % syn) + syn) % syn;
+  }
   function dayDiff(a, b) {
     const A = new Date(a.getFullYear(), a.getMonth(), a.getDate());
     const B = new Date(b.getFullYear(), b.getMonth(), b.getDate());
@@ -170,12 +213,51 @@
     return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
 
+  // Hand-drawn 5x7 pixel digits for the clock, so every number reads clearly.
+  const DIGITS = {
+    0: [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+    1: ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
+    2: [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"],
+    3: [".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."],
+    4: ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."],
+    5: ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
+    6: ["..##.", ".#...", "#....", "####.", "#...#", "#...#", ".###."],
+    7: ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."],
+    8: [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."],
+    9: [".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."],
+  };
+  function pixelDigits(str, cell) {
+    const C = cell || 20; // one pixel = 20 screen px on the clock
+    let x = 0, rects = "", colon = "";
+    for (const ch of str) {
+      if (ch === ":") {
+        colon = '<g class="colon"><rect x="' + (x * C) + '" y="' + (2 * C) + '" width="' + C + '" height="' + C + '"/>' +
+          '<rect x="' + (x * C) + '" y="' + (4 * C) + '" width="' + C + '" height="' + C + '"/></g>';
+        x += 2;
+        continue;
+      }
+      (DIGITS[ch] || []).forEach((row, y) => {
+        for (let i = 0; i < row.length; i++) {
+          if (row[i] === "#") rects += '<rect x="' + ((x + i) * C) + '" y="' + (y * C) + '" width="' + C + '" height="' + C + '"/>';
+        }
+      });
+      x += 6;
+    }
+    const w = (x - 1) * C;
+    return '<svg class="digits' + (cell ? " small" : "") + '" width="' + w + '" height="' + 7 * C + '" viewBox="0 0 ' + w + " " + 7 * C +
+      '" shape-rendering="crispEdges">' + rects + colon + "</svg>";
+  }
+  // Swap the numbers in a bit of text for the same pixel digits as the clock.
+  function pixelNums(html, cell) {
+    return html.replace(/(>|^)([^<]*)/g, (m, a, text) => a + text.replace(/\d+(:\d\d)?/g, (n) => pixelDigits(n, cell)));
+  }
+  let lastClock = "";
   function renderClock() {
     const t = now();
-    const [h, m] = fmtTime(t).split(":");
-    $("time").innerHTML = h + '<span class="colon">:</span>' + m;
+    const hm = fmtTime(t);
+    if (hm !== lastClock) { $("time").innerHTML = pixelDigits(hm); lastClock = hm; }
     $("ampm").textContent = t.getHours() < 12 ? "AM" : "PM";
-    $("date").textContent = DAYS[t.getDay()] + "  " + MONTHS[t.getMonth()] + " " + t.getDate();
+    $("date").innerHTML = DAYS[t.getDay()] + "  " + MONTHS[t.getMonth()] + " " + pixelDigits(String(t.getDate()), 3.4);
   }
 
   function greeting(t) {
@@ -203,16 +285,25 @@
         segs.push(["sunrise", "Sunrise <b>" + fmtShort(sunTimes(tomorrow, lat, lon).rise) + "</b>"]);
       }
     }
-    const hol = nextHoliday(t);
-    if (hol && hol.days > 0 && hol.days <= 60) {
-      if (hol.days === 1) segs.push(["calendar", esc(cap(hol.name)) + " is <b class=\"hl\">tomorrow</b>"]);
-      else segs.push(["calendar", "<b class=\"hl\">" + hol.days + " days</b> to " + esc(hol.name)]);
-    }
+    // Next date worth knowing. Holidays show up to 60 days out, the rest 21.
+    const ev = nextEvent(t);
+    if (ev) segs.push([ev.icon, eventText(ev)]);
+    // Then rain or snow on the way; on a dry day, the moon or the daylight.
+    const age = moonAge(t);
     if (state.weather && state.weather.next) {
       segs.push([/^Snow/.test(state.weather.next) ? "snow" : /^Storm/.test(state.weather.next) ? "storm" : "rain", state.weather.next]);
+    } else if (Math.abs(age - 14.77) < 1.2) {
+      segs.push(["fullmoon", "Full moon <b>tonight</b>"]);
+    } else if (state.sun) {
+      const lat = state.loc ? state.loc.lat : 41.88, lon = state.loc ? state.loc.lon : -87.63;
+      const y = sunTimes(new Date(t.getTime() - 86400000), lat, lon);
+      const len = (state.sun.set - state.sun.rise) / 60000, diff = Math.round(len - (y.set - y.rise) / 60000);
+      const hm = Math.floor(len / 60) + "h " + Math.round(len % 60) + "m";
+      const trend = diff > 0 ? ", <b class=\"hl\">+" + diff + " min</b>" : diff < 0 ? ", " + diff + " min" : "";
+      segs.push(["daylight", "Daylight <b>" + hm + "</b>" + trend]);
     }
     $("info").innerHTML = segs.map((s) =>
-      '<span class="seg"><span class="ic">' + icon(s[0]) + "</span><span>" + s[1] + "</span></span>").join("");
+      '<span class="seg"><span class="ic">' + icon(s[0]) + "</span><span>" + pixelNums(s[1], 3) + "</span></span>").join("");
   }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
@@ -236,12 +327,28 @@
               "...yyyyyy...", "..yyyyyyyy..", "gggggggggggg", "............", ".gggggggggg.", "............"],
     sunset: ["............", "....oooo....", ".....oo.....", "............", "............", "..o.oooo.o..",
              "...oooooo...", "..oooooooo..", "gggggggggggg", "............", ".gggggggggg.", "............"],
+    clock: ["............", "...wwwwww...", "..w......w..", ".w...y....w.", ".w...y....w.", ".w...yyy..w.",
+            ".w........w.", ".w........w.", "..w......w..", "...wwwwww...", "............", "............"],
+    fullmoon: ["............", "....wwww....", "...wwwwww...", "..wwwwggww..", "..wwwwwwww..", "..wggwwwww..",
+               "..wggwwwww..", "..wwwwwgww..", "...wwwwww...", "....wwww....", "............", "............"],
+    daylight: ["............", ".....yy.....", "....yyyy....", "...y.yy.y...", ".....yy.....", ".....yy.....",
+               "..y.yyyy.y..", "...yyyyyy...", "..yyyyyyyy..", "gggggggggggg", "............", "............"],
+    flower: ["............", "....p..p....", "...pppppp...", "....pyyp....", "...pppppp...", "....p..p....",
+             ".....ee.....", "..ee.ee.....", "...eeee.....", ".....ee.....", "............", "............"],
+    leaf: ["............", "........oo..", "......oooo..", ".....ooooo..", "....oooooo..", "...ooooooo..",
+           "...ooooo.o..", "...oooo.....", "..o.........", ".o..........", "............", "............"],
+    flake: ["............", ".....w......", "...w.w.w....", "....www.....", ".wwwwwwwww..", "....www.....",
+            "...w.w.w....", ".....w......", "............", "............", "............", "............"],
+    note: ["............", "....wwwwwww.", "....wwwwwww.", "....w.....w.", "....w.....w.", "....w.....w.",
+           "....w.....w.", "..www...www.", ".wwww..wwww.", ".wwww..wwww.", "..ww....ww..", "............"],
+    record: ["....dddd....", "..dddddddd..", ".ddkddddkdd.", ".dkddddddkd.", "ddddooooddd.", "dddoowwoodd.",
+             "dddoowwoodd.", "ddddooooddd.", ".dkddddddkd.", ".ddkddddkdd.", "..dddddddd..", "....dddd...."],
     calendar: ["............", "..w......w..", ".wwwwwwwwww.", ".wwwwwwwwww.", ".w........w.", ".w.yy.....w.",
                ".w.yy.....w.", ".w........w.", ".w........w.", ".wwwwwwwwww.", "............", "............"],
     fog: ["............", "............", "..wwwwwwww..", "............", ".gggggggggg.", "............",
           "..wwwwwwwwww", "............", ".gggggggg...", "............", "............", "............"],
   };
-  const ICON_COLORS = { y: "#ffd25a", w: "#f2f4fa", g: "#aab4c8", b: "#6ab8ff", o: "#ff9a4a" };
+  const ICON_COLORS = { y: "#ffd25a", w: "#f2f4fa", g: "#aab4c8", b: "#6ab8ff", o: "#ff9a4a", p: "#f7a6c8", e: "#7fcf6a", d: "#3a3744", k: "#7a7686" };
   function icon(name) {
     const rows = ICONS[name] || ICONS.cloud;
     let s = '<svg viewBox="0 0 12 12" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">';
@@ -461,6 +568,9 @@
   // get snow, and indoor scenes only show weather through their windows.
   const OUTDOOR = ["snow", "rain", "leaves", "petals", "fireflies", "sparkle"];
   function sceneEffects(pick, season, wcat) {
+    const room = (pick && pick.room) || [];
+    // Rooms: no weather at all. Their own little details instead.
+    if (pick && pick.indoor) return (pick.effects || []).map((type) => ({ type: type })).concat(room);
     const amb = (pick && pick.effects) || CFG.seasons[season].effects || [];
     const snowy = !!(pick && pick.ground === "snow");
     const allowRain = !snowy;
@@ -476,10 +586,36 @@
     if (wcat === "snow" && allowSnow) list.push({ type: "snow" });
     else if (wet && allowRain) list.push({ type: "rain", count: wcat === "storm" ? 240 : 160 });
     else if (!wet && wcat !== "snow" && snowy && amb.indexOf("snow") >= 0) list.push({ type: "snow", count: 45 }); // light flurries
-    const indoor = !!(pick && pick.windows);
+    // A porch: weather only past the railing and roof.
+    const open = !!(pick && pick.windows);
     return list
-      .filter((e) => !(indoor && e.type === "sparkle"))
-      .map((e) => (indoor && OUTDOOR.indexOf(e.type) >= 0 ? Object.assign(e, { clip: true }) : e));
+      .map((e) => (open && OUTDOOR.indexOf(e.type) >= 0 ? Object.assign(e, { clip: true }) : e))
+      .concat(room);
+  }
+
+  // Which decoration the app tiles wear, to match the scene and weather.
+  function decoTheme(pick, season, wcat) {
+    if (state.decoOverride) return state.decoOverride;
+    if (pick && pick.deco) return pick.deco;
+    if (wcat === "rain" || wcat === "storm") return "rain";
+    if (season === "christmas") return "lights";
+    if (pick && pick.ground === "snow") return pick.indoor ? "frost" : "snow";
+    if (season === "halloween") return "web";
+    if (season === "fall" || season === "thanksgiving") return "leaves";
+    if (pick && pick.group === "fantasy") return "runes";
+    if (season === "spring" || season === "summer") return "vines";
+    return season === "winter" ? "frost" : "none";
+  }
+  function applyDeco() {
+    const theme = state.deco || "none";
+    Array.from($("row").children).forEach((el, i) => {
+      let d = el.querySelector(".deco");
+      if (!d) { d = document.createElement("div"); d.className = "deco"; el.appendChild(d); }
+      const key = theme + "|" + el.offsetWidth + "x" + el.offsetHeight;
+      if (d.dataset.key === key) return;
+      d.dataset.key = key;
+      d.innerHTML = window.TileDeco ? window.TileDeco.draw(theme, el.offsetWidth, el.offsetHeight, hashStr(dayKey(now()) + i) + i * 7919) : "";
+    });
   }
 
   function applyScene() {
@@ -521,6 +657,8 @@
 
     const effects = sceneEffects(pick, season, wcat);
     fx.set(effects, state.daylight, pick && pick.windows);
+    state.deco = decoTheme(pick, season, wcat);
+    applyDeco();
     syncStation();
   }
 
@@ -589,17 +727,41 @@
   audio.addEventListener("playing", renderMusic);
   audio.addEventListener("pause", renderMusic);
   function audible() { return !document.hidden; }
+  // Browsers won't play sound until you click or press a key. Until then the
+  // stream starts muted (which they do allow), so it's ready the moment you do.
+  // The TV app allows sound right away.
+  let unlocked = !!host;
+  let unlockedAt = 0;
+  let gotPlaying = false;
+  let watchdog = null;
+  function unlock() {
+    if (unlocked) return false;
+    unlocked = true;
+    unlockedAt = Date.now();
+    if (state.music) {
+      audio.muted = false;
+      if (audio.paused) playMusic();
+      else { fadeIn(); renderMusic(); }
+    }
+    return true;
+  }
   function playMusic() {
     if (!state.music || !audible()) return;
     if (!audio.getAttribute("src")) setStation(stationFor(state.season));
+    audio.muted = !unlocked;
+    if (!audio.paused) { renderMusic(); return; }
     audio.volume = 0;
+    gotPlaying = false;
+    // A stream that never starts counts as broken: try the next server.
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => { if (!gotPlaying && state.music && audible()) audio.dispatchEvent(new Event("error")); }, 15000);
     const p = audio.play();
     if (p) p.then(() => { state.musicBlocked = false; fadeIn(); renderMusic(); }).catch((e) => {
-      // Browsers block sound until you click or press a key.
-      if (e && e.name === "NotAllowedError") state.musicBlocked = true;
+      if (e && e.name === "NotAllowedError") { state.musicBlocked = true; clearTimeout(watchdog); }
       renderMusic();
     });
   }
+  audio.addEventListener("playing", () => { gotPlaying = true; clearTimeout(watchdog); });
   let fadeTimer = null;
   function fadeIn() {
     let v = 0;
@@ -607,24 +769,24 @@
     fadeTimer = setInterval(() => { v = Math.min(0.85, v + 0.05); audio.volume = v; if (v >= 0.85) clearInterval(fadeTimer); }, 120);
   }
   function stopMusic() {
+    clearTimeout(watchdog);
     audio.pause();
     renderMusic();
   }
   function renderMusic() {
     const el = $("music");
     if (!el) return;
-    const playing = state.music && !audio.paused;
+    const playing = state.music && !audio.paused && !audio.muted;
     el.classList.toggle("off", !state.music);
     el.classList.toggle("paused", !playing);
-    const name = STATIONS[currentStation] || currentStation || "Music";
-    let txt = name;
-    if (!state.music) txt = "Music off";
-    else if (!playing && state.musicBlocked) txt = "Press OK for music";
-    $("music-text").textContent = txt;
+    el.classList.toggle("waiting", state.music && !playing);
+    // The station name only shows when the button is selected.
+    $("music-text").textContent = state.music ? (STATIONS[currentStation] || currentStation || "Music") : "Music off";
   }
   // The music button: plays if it's on but silent, otherwise switches it on or off.
   function musicButton() {
-    if (state.music && audio.paused) { playMusic(); return; }
+    if (Date.now() - unlockedAt < 600) return; // this press just turned the sound on
+    if (state.music && (audio.paused || audio.muted)) { unlock(); playMusic(); return; }
     state.music = !state.music;
     localStorage.setItem("music", state.music ? "on" : "off");
     if (state.music) playMusic(); else stopMusic();
@@ -775,6 +937,24 @@
 
   // ---------- design options ----------
   // Three looks to compare. Each moves the info lines and restyles the dock.
+  // Design options you can flip through in the preview (and set in config.js).
+  function setStageOption(prefix, value, values) {
+    const st = $("stage");
+    values.forEach((v) => st.classList.remove(prefix + v));
+    st.classList.add(prefix + value);
+  }
+  const INFO_STYLES = ["line", "card", "bar"];
+  const MUSIC_STYLES = [1, 2, 3];
+  function setInfoStyle(v) {
+    state.infoStyle = INFO_STYLES.indexOf(v) >= 0 ? v : "line";
+    localStorage.setItem("infoStyle", state.infoStyle);
+    setStageOption("info-", state.infoStyle, INFO_STYLES);
+  }
+  function setMusicStyle(v) {
+    state.musicStyle = MUSIC_STYLES.indexOf(+v) >= 0 ? +v : 1;
+    localStorage.setItem("musicStyle", state.musicStyle);
+    setStageOption("music-", state.musicStyle, MUSIC_STYLES);
+  }
   function setLook(n) {
     state.look = [1, 2, 3].indexOf(n) >= 0 ? n : 1;
     localStorage.setItem("look", state.look);
@@ -783,6 +963,7 @@
     st.classList.add("look-" + state.look);
     // Look 3 keeps a greeting headline; the others tuck the info under the weather.
     (state.look === 3 ? $("headline") : $("clock-block")).appendChild($("info"));
+    if ($("row").children.length) requestAnimationFrame(applyDeco);
   }
 
   // ---------- modes + input ----------
@@ -796,10 +977,8 @@
   function onKey(e) {
     state.lastInput = Date.now();
     const k = e.key;
+    unlock(); // the first key press is what lets a browser play sound
     if (isPreview && previewKey(k)) return;
-    // The first key press is what lets a browser start the sound.
-    const onMusic = state.mode === "home" && !state.moreOpen && tiles()[state.focus] === $("music");
-    if (state.music && audio.paused && !(onMusic && (k === "Enter" || k === " "))) playMusic();
     if (state.mode === "ambient") {
       e.preventDefault();
       // Left/right on the screensaver changes the scene; anything else wakes it.
@@ -829,11 +1008,10 @@
   ["mousemove", "mousedown", "touchstart"].forEach((ev) =>
     document.addEventListener(ev, () => {
       state.lastInput = Date.now();
+      if (ev !== "mousemove") unlock();
       if (state.mode === "ambient" && ev !== "mousemove") setMode("home");
     }, { passive: true }));
-  document.addEventListener("click", (e) => {
-    if (state.music && audio.paused && !e.target.closest("#music")) playMusic();
-  });
+  document.addEventListener("click", unlock);
   function moreBack() { if (state.moreView === "scenes") openMore(); else closeMore(); }
 
   // Hooks the Android app calls.
@@ -899,6 +1077,23 @@
       toast("Design " + state.look + " of 3");
       return true;
     }
+    if (key === "d") {
+      const list = [null].concat(window.TileDeco.themes, ["none"]);
+      state.decoOverride = list[(list.indexOf(state.decoOverride || null) + 1) % list.length];
+      applyScene();
+      toast("Tile look: " + (state.decoOverride || "matches the scene"));
+      return true;
+    }
+    if (key === "i") {
+      setInfoStyle(INFO_STYLES[(INFO_STYLES.indexOf(state.infoStyle) + 1) % INFO_STYLES.length]);
+      toast("Info style " + (INFO_STYLES.indexOf(state.infoStyle) + 1) + " of 3");
+      return true;
+    }
+    if (key === "n") {
+      setMusicStyle(state.musicStyle % 3 + 1);
+      toast("Music button " + state.musicStyle + " of 3");
+      return true;
+    }
     if (key === "w") {
       const ws = [null, "clear", "cloudy", "rain", "storm", "snow", "fog"];
       state.weatherOverride = ws[(ws.indexOf(state.weatherOverride || null) + 1) % ws.length];
@@ -911,14 +1106,24 @@
   function showPreviewHelp() {
     const h = $("preview-help");
     h.innerHTML = "<div><b>← →</b>move  <b>Enter</b>open</div><div><b>A</b>idle screen</div>" +
-      "<div><b>L</b>try design 1, 2, 3</div><div><b>A</b>then <b>← →</b>change scene</div>" +
+      "<div><b>L</b>try design 1, 2, 3</div><div><b>I</b>info style</div><div><b>N</b>music button style</div><div><b>D</b>tile decoration</div><div><b>A</b>then <b>← →</b>change scene</div>" +
       "<div><b>S</b>change season</div><div><b>W</b>change weather</div><div><b>T</b>change time of day</div><div><b>M</b>music on/off</div>";
     h.hidden = false;
     setTimeout(() => h.classList.add("faded"), 12000);
   }
 
   // ---------- boot ----------
+  // ?debug=1 shows what the music player is doing, to help track down problems.
+  function renderDebug() {
+    let d = $("debug");
+    if (!d) { d = document.createElement("div"); d.id = "debug"; $("stage").appendChild(d); }
+    const err = audio.error ? " error " + audio.error.code : "";
+    d.textContent = "music: " + (state.music ? "on" : "off") + (unlocked ? "" : " (waiting for a click)") +
+      " | " + (audio.paused ? "paused" : "playing") + (audio.muted ? " muted" : "") + err +
+      " | ready " + audio.readyState + " | " + (audio.currentSrc || audio.src || "no stream");
+  }
   function tick() {
+    if (state.debug) renderDebug();
     renderClock();
     idleCheck();
   }
@@ -926,6 +1131,10 @@
   async function boot() {
     setMode(state.mode);
     setLook(state.look);
+    setInfoStyle(state.infoStyle);
+    setMusicStyle(state.musicStyle);
+    document.querySelector("#music .note").innerHTML = icon("note");
+    document.querySelector("#music .record").innerHTML = icon("record");
     buildRow();
     renderClock();
     await loadManifest();

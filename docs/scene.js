@@ -233,18 +233,23 @@
     this.key = key;
     this.windows = windows || null;
     this.parts = [];
-    const counts = { snow: 140, rain: 160, leaves: 26, petals: 34, fireflies: 28, sparkle: 26, embers: 34, runes: 18 };
+    const counts = { snow: 140, rain: 160, leaves: 26, petals: 34, fireflies: 28, sparkle: 26, embers: 34, runes: 18, dust: 26 };
+    // Point effects (steam, smoke, glow) get their count per point in "at".
+    const perPoint = { steam: 9, smoke: 14, glow: 1 };
     list.forEach((item) => {
-      const n = item.count || counts[item.type] || 0;
-      for (let i = 0; i < n; i++) {
-        const p = this.spawn(item.type, true);
-        p.clip = !!item.clip;
-        this.parts.push(p);
-      }
+      const pts = item.at || [null];
+      pts.forEach((pt) => {
+        const n = perPoint[item.type] ? (item.count || perPoint[item.type]) : (item.count || counts[item.type] || 0);
+        for (let i = 0; i < n; i++) {
+          const p = this.spawn(item.type, true, item, pt);
+          p.clip = !!item.clip;
+          this.parts.push(p);
+        }
+      });
     });
   };
   FX.prototype.respawn = function (i, p) {
-    const q = this.spawn(p.type, false);
+    const q = this.spawn(p.type, false, p.src, p.pt);
     q.clip = p.clip;
     this.parts[i] = q;
   };
@@ -257,9 +262,10 @@
     });
     ctx.clip();
   };
-  FX.prototype.spawn = function (type, anywhere) {
-    const W = this.W, H = this.H, R = Math.random;
-    const p = { type: type, x: R() * W, y: anywhere ? R() * H : -4, t: R() * 100 };
+  FX.prototype.spawn = function (type, anywhere, src, pt) {
+    const W = this.W, H = this.H, R = Math.random, k = W / 1920;
+    const p = { type: type, x: R() * W, y: anywhere ? R() * H : -4, t: R() * 100, src: src || null, pt: pt || null };
+    const rect = src && src.rect ? src.rect.map((v) => v * k) : null;
     switch (type) {
       case "snow": p.vy = 6 + R() * 16; p.size = R() < 0.25 ? 2 : 1; p.sway = 4 + R() * 8; break;
       case "rain": p.vy = 160 + R() * 80; p.len = 4 + Math.floor(R() * 4); break;
@@ -269,9 +275,34 @@
         break;
       case "petals": p.vy = 6 + R() * 8; p.vx = 8 + R() * 8; p.sway = 8; p.color = R() < 0.5 ? "#f7b6cf" : "#fde2ec"; break;
       case "fireflies": p.y = H * 0.45 + R() * H * 0.55; p.vx = 0; p.vy = 0; p.phase = R() * 6.28; break;
-      case "sparkle": p.y = R() * H * 0.5; p.phase = R() * 6.28; p.speed = 0.6 + R() * 1.4; break;
+      case "sparkle":
+        p.y = R() * H * 0.5; p.phase = R() * 6.28; p.speed = 0.6 + R() * 1.4;
+        if (rect) { p.x = rect[0] + R() * rect[2]; p.y = rect[1] + R() * rect[3]; }
+        p.color = (src && src.color) || "255,250,220";
+        break;
+      case "steam":
+      case "smoke": {
+        const big = type === "smoke";
+        p.x = pt[0] * k + (R() - 0.5) * (big ? 6 : 2); p.y = pt[1] * k;
+        p.vy = -(big ? 5 + R() * 5 : 3.5 + R() * 3); p.sway = big ? 3 : 2; p.phase = R() * 6.28;
+        p.max = big ? 5 + R() * 4 : 2.8 + R() * 2.2;
+        p.t = anywhere ? R() * p.max : 0;
+        p.y += p.vy * p.t;
+        p.color = (src && src.color) || (big ? "150,150,160" : "240,240,245");
+        break;
+      }
+      case "glow":
+        p.x = pt[0] * k; p.y = pt[1] * k; p.r = (pt[2] || 120) * k;
+        p.phase = R() * 100; p.color = (src && src.color) || "255,170,80";
+        p.speed = (src && src.speed) || 1;
+        break;
+      case "dust":
+        if (rect) { p.x = rect[0] + R() * rect[2]; p.y = rect[1] + R() * rect[3]; }
+        p.vx = (R() - 0.5) * 1.5; p.vy = (R() - 0.3) * 1; p.phase = R() * 6.28;
+        break;
       case "embers":
         p.x = W * 0.35 + R() * W * 0.65; p.y = anywhere ? R() * H : H + 2;
+        if (rect) { p.x = rect[0] + R() * rect[2]; p.y = rect[1] + rect[3] - (anywhere ? R() * rect[3] : 0); }
         p.vy = -(8 + R() * 14); p.sway = 6 + R() * 8; p.life = 0; p.max = 4 + R() * 6;
         break;
       case "runes":
@@ -361,21 +392,62 @@
           ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
           break;
         }
+        case "steam":
+        case "smoke": {
+          p.y += p.vy * dt;
+          p.x += Math.sin(p.t * 1.3 + p.phase) * p.sway * dt;
+          const life = p.t / p.max;
+          const a = Math.sin(Math.PI * Math.min(1, life)) * (p.type === "smoke" ? 0.22 : 0.3);
+          ctx.fillStyle = "rgba(" + p.color + "," + a.toFixed(3) + ")";
+          const sz = p.type === "smoke" ? (life > 0.5 ? 3 : 2) : (life > 0.6 ? 2 : 1);
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), sz, sz);
+          if (p.t > p.max) this.respawn(i, p);
+          continue;
+        }
+        case "glow": {
+          // Firelight and candlelight: a soft pool of light that wavers.
+          const n = Math.sin(p.t * 7.3 * p.speed + p.phase) * 0.5 + Math.sin(p.t * 3.1 * p.speed + p.phase * 2) * 0.35 +
+            Math.sin(p.t * 13.7 * p.speed) * 0.15;
+          const a = (0.16 + 0.07 * n) * (0.55 + night * 0.45);
+          const r = p.r * (1 + 0.04 * n);
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+          g.addColorStop(0, "rgba(" + p.color + "," + a.toFixed(3) + ")");
+          g.addColorStop(0.45, "rgba(" + p.color + "," + (a * 0.4).toFixed(3) + ")");
+          g.addColorStop(1, "rgba(" + p.color + ",0)");
+          ctx.globalCompositeOperation = "lighter";
+          ctx.fillStyle = g;
+          ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+          ctx.globalCompositeOperation = "source-over";
+          continue;
+        }
+        case "dust": {
+          p.x += (p.vx + Math.sin(p.t * 0.4 + p.phase) * 0.8) * dt;
+          p.y += (p.vy + Math.cos(p.t * 0.3 + p.phase) * 0.6) * dt;
+          const a = (0.25 + 0.25 * Math.sin(p.t * 0.9 + p.phase)) * (0.4 + this.daylight * 0.6);
+          ctx.fillStyle = "rgba(255,245,210," + a.toFixed(3) + ")";
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+          const rc = p.src && p.src.rect;
+          if (rc) {
+            const k = W / 1920;
+            if (p.x < rc[0] * k || p.x > (rc[0] + rc[2]) * k || p.y < rc[1] * k || p.y > (rc[1] + rc[3]) * k) this.respawn(i, p);
+          }
+          continue;
+        }
         case "sparkle": {
           const a = Math.pow(Math.max(0, Math.sin(p.t * p.speed + p.phase)), 6) * (0.25 + night * 0.75);
           if (a > 0.02) {
             const x = Math.round(p.x), y = Math.round(p.y);
-            ctx.fillStyle = "rgba(255,250,220," + a.toFixed(3) + ")";
+            ctx.fillStyle = "rgba(" + p.color + "," + a.toFixed(3) + ")";
             ctx.fillRect(x, y, 1, 1);
-            ctx.fillStyle = "rgba(255,250,220," + (a * 0.45).toFixed(3) + ")";
+            ctx.fillStyle = "rgba(" + p.color + "," + (a * 0.45).toFixed(3) + ")";
             ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1);
             ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1);
           }
-          if (a === 0 && Math.random() < 0.002) { p.x = Math.random() * W; p.y = Math.random() * H * 0.5; }
+          if (a === 0 && Math.random() < 0.002) this.respawn(i, p);
           break;
         }
       }
-      if (p.type === "embers" || p.type === "runes") {
+      if (p.type === "embers" || p.type === "runes" || p.type === "sparkle") {
         if (p.y < -4 || (p.max && p.t > p.max)) this.respawn(i, p);
         continue;
       }
