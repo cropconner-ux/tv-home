@@ -40,6 +40,13 @@ final class Web {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false); // lets the music start on its own
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // Use the page's own size rules, at the TV's true size, with no zooming or scrolling.
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setSupportZoom(false);
+        s.setTextZoom(100);
+        w.setVerticalScrollBarEnabled(false);
+        w.setHorizontalScrollBarEnabled(false);
         w.addJavascriptInterface(new Bridge(c), "TVHost");
         w.setFocusable(true);
         w.setFocusableInTouchMode(true);

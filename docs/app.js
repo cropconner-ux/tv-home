@@ -40,11 +40,22 @@
   };
 
   // ---------- stage scaling ----------
+  // The TV's web view can report its size oddly (or late), so take the
+  // smallest of the sizes it gives, keep re-checking, and never scroll.
   function fit() {
-    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    const de = document.documentElement, vv = window.visualViewport;
+    const w = Math.min(innerWidth || 9999, de.clientWidth || 9999, vv ? vv.width * (vv.scale || 1) : 9999);
+    const h = Math.min(innerHeight || 9999, de.clientHeight || 9999, vv ? vv.height * (vv.scale || 1) : 9999);
+    if (!(w > 0 && w < 9999 && h > 0 && h < 9999)) { setTimeout(fit, 250); return; }
+    const s = Math.min(w / 1920, h / 1080);
     $("stage").style.transform = "translate(" + (-960 * s) + "px," + (-540 * s) + "px) scale(" + s + ")";
+    if (scrollX || scrollY) scrollTo(0, 0);
   }
   addEventListener("resize", fit);
+  addEventListener("load", fit);
+  addEventListener("scroll", () => { if (scrollX || scrollY) scrollTo(0, 0); });
+  if (window.visualViewport) visualViewport.addEventListener("resize", fit);
+  setInterval(fit, 5000);
   fit();
 
   // ---------- time ----------

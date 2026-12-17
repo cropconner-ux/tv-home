@@ -34,10 +34,13 @@ window.TV_CONFIG = {
   // stops working the next one takes over. volume is 0 to 1.
   volume: 0.3,
   streams: [
-    { name: "Lofi radio", url: "https://stream.laut.fm/lofi" },
+    // SomaFM is listener-supported radio with no ads. Fluid: instrumental
+    // hip-hop and chill beats. Groove Salad as a backup.
     { name: "Fluid (SomaFM)", url: "https://ice2.somafm.com/fluid-128-mp3" },
     { name: "Fluid (SomaFM)", url: "https://ice4.somafm.com/fluid-128-mp3" },
+    { name: "Groove Salad (SomaFM)", url: "https://ice2.somafm.com/groovesalad-128-mp3" },
   ],
+
 
   // A small "Good evening" line above the clock (design 1). Preview key G.
   greeting: true,
