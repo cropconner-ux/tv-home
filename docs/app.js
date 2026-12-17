@@ -318,19 +318,12 @@
     // Next date worth knowing. Holidays show up to 60 days out, the rest 21.
     const ev = nextEvent(t);
     if (ev) segs.push([ev.icon, eventText(ev)]);
-    // Then rain or snow on the way; on a dry day, the moon or the daylight.
+    // Then rain or snow on the way, or a full moon. Otherwise nothing: fewer rows is fine.
     const age = moonAge(t);
     if (state.weather && state.weather.next) {
       segs.push([/^Snow/.test(state.weather.next) ? "snow" : /^Storm/.test(state.weather.next) ? "storm" : "rain", state.weather.next]);
     } else if (Math.abs(age - 14.77) < 1.2) {
       segs.push(["fullmoon", "Full moon <b>tonight</b>"]);
-    } else if (state.sun) {
-      const lat = state.loc ? state.loc.lat : 41.88, lon = state.loc ? state.loc.lon : -87.63;
-      const y = sunTimes(new Date(t.getTime() - 86400000), lat, lon);
-      const len = (state.sun.set - state.sun.rise) / 60000, diff = Math.round(len - (y.set - y.rise) / 60000);
-      const hm = Math.floor(len / 60) + "h " + Math.round(len % 60) + "m";
-      const trend = diff > 0 ? "  <b class=\"hl\">+" + diff + "m</b>" : diff < 0 ? "  " + diff + "m" : "";
-      segs.push(["sun", "Daylight <b>" + hm + "</b>" + trend]);
     }
     $("info").innerHTML = segs.map((s) =>
       '<span class="seg"><span class="ic">' + icon(s[0]) + "</span><span>" + pixelNums(s[1], 3) + "</span></span>").join("");
