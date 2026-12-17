@@ -35,14 +35,15 @@ public class MainActivity extends Activity {
     private void askCity() {
         final EditText box = new EditText(this);
         box.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        box.setHint("Chicago");
+        box.setHint("City name");
         new AlertDialog.Builder(this)
             .setTitle("Your city, for the weather")
             .setView(box)
             .setCancelable(false)
             .setPositiveButton("Done", (d, w) -> {
                 String c = box.getText().toString().trim();
-                Web.prefs(this).edit().putString("city", c.isEmpty() ? "Chicago" : c).apply();
+                if (c.isEmpty()) { askCity(); return; }
+                Web.prefs(this).edit().putString("city", c).apply();
                 load();
             })
             .show();

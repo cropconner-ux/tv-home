@@ -53,6 +53,12 @@ final class Web {
         final Handler h = new Handler(Looper.getMainLooper());
         w.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                // Only our own page may load here (it can open apps), never another site.
+                return !req.getUrl().toString().startsWith(BASE);
+            }
+
+            @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 // Wi-Fi often isn't up yet right after the box starts: try again shortly.
                 if (req.isForMainFrame()) h.postDelayed(view::reload, 10000);
