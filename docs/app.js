@@ -961,20 +961,6 @@
     audio.pause();
     renderMusic();
   }
-  // On the TV, the music button can open a music app instead (config.js,
-  // musicApp). Pick your songs there, press Home, and they keep playing.
-  // TV Home's own music stays off then, so the two never play at once.
-  let appMusic = null;
-  function musicApp() {
-    if (appMusic !== null) return appMusic;
-    appMusic = false;
-    try {
-      const want = CFG.musicApp;
-      if (host && want && JSON.parse(host.getApps() || "[]").some((a) => a.pkg === want.pkg)) appMusic = want;
-    } catch (e) { appMusic = false; }
-    return appMusic;
-  }
-  if (musicApp()) state.music = false;
   function renderMusic() {
     const el = $("music");
     if (!el) return;
@@ -983,11 +969,10 @@
     el.classList.toggle("paused", !playing);
     el.classList.toggle("waiting", state.music && !playing);
     // The station name only shows when the button is selected.
-    $("music-text").textContent = musicApp() ? musicApp().name : state.music ? current().name : "Music off";
+    $("music-text").textContent = state.music ? current().name : "Music off";
   }
   // The music button: plays if it's on but silent, otherwise switches it on or off.
   function musicButton() {
-    if (musicApp()) { state.music = false; stopMusic(); host.launchApp(musicApp().pkg); return; }
     if (Date.now() - unlockedAt < 600) return; // this press just turned the sound on
     state.sleeping = false; // pressing it wakes the music back up
     if (state.music && (audio.paused || audio.muted)) { unlock(); playMusic(); return; }
