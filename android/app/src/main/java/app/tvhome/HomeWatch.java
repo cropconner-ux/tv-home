@@ -42,6 +42,8 @@ public class HomeWatch extends AccessibilityService {
                 }
             } catch (Exception ignored) { }
         }
+        // Google TV's own home screen, by name, in case the box hides it from the list above.
+        homeScreens.add("com.google.android.apps.tv.launcherx.home.HomeActivity");
         Log.i("TVHome", "watching for " + homeScreens);
     }
 
