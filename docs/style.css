@@ -298,36 +298,53 @@ html, body {
   background:
     radial-gradient(120% 90% at 15% 110%, color-mix(in srgb, var(--brand) 60%, transparent) 0%, transparent 65%),
     linear-gradient(170deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02) 60%),
-    rgba(14, 16, 30, 0.28);
+    rgba(14, 16, 30, 0.42);
   border: none;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  /* No live blur behind the cards: the TV box redraws it every frame and
+     that made moving between them stutter. A slightly darker glass instead. */
   display: flex;
   align-items: flex-end;
   padding: 18px 22px;
   font-size: 30px;
   font-weight: 700;
   letter-spacing: 0.2px;
-  transition: transform 0.45s var(--ease), box-shadow 0.45s, background 0.45s;
+  /* Only cheap things animate (size and fades), so it stays smooth on the box. */
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
   cursor: pointer;
 }
-/* Selected: a short glowing bar under the card instead of an outline. */
-.tile::after {
+/* The selected look lives on its own layer that simply fades in. */
+.tile::before {
   content: "";
   position: absolute;
-  left: 50%;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(140% 110% at 15% 110%, color-mix(in srgb, var(--brand) 55%, transparent) 0%, transparent 70%),
+    linear-gradient(170deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 60%);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35), 0 0 46px color-mix(in srgb, var(--brand) 55%, transparent);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.tile.focused::before { opacity: 1; }
+.tile > .label, .tile > .glyph { position: relative; }
+/* One glowing bar under the row that glides to the selected card. */
+#focus-bar {
+  position: absolute;
+  left: 0;
   bottom: -16px;
-  width: 0;
   height: 5px;
   border-radius: 3px;
   background: var(--tone, var(--accent));
   box-shadow: 0 0 14px var(--tone, var(--accent));
-  transform: translateX(-50%);
-  opacity: 0;
-  transition: width 0.45s var(--ease), opacity 0.45s;
+  opacity: 0.9;
+  pointer-events: none;
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s;
+  will-change: transform;
 }
-.tile.focused::after { width: 46%; opacity: 0.9; }
+#focus-bar.off { opacity: 0; }
 /* Scene decorations sit on and around each tile (see deco.js). */
 .deco { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .deco-svg { position: absolute; image-rendering: pixelated; overflow: visible; }
@@ -360,14 +377,7 @@ html, body {
 .tile.small .glyph { width: 44px; height: 44px; position: relative; }
 .tile.small .glyph svg { width: 100%; height: 100%; image-rendering: pixelated; }
 
-.tile.focused {
-  transform: scale(1.07) translateY(-6px);
-  background:
-    radial-gradient(140% 110% at 15% 110%, color-mix(in srgb, var(--brand) 85%, transparent) 0%, transparent 70%),
-    linear-gradient(170deg, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.05) 60%),
-    rgba(14, 16, 30, 0.2);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 46px color-mix(in srgb, var(--brand) 55%, transparent);
-}
+.tile.focused { transform: scale(1.07) translateY(-6px); }
 
 /* Look 2: a slim dock instead of big cards. */
 .look-2 #row {

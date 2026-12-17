@@ -681,7 +681,7 @@
   }
   function applyDeco() {
     const theme = state.deco || "none";
-    Array.from($("row").children).forEach((el, i) => {
+    Array.from($("row").querySelectorAll(".tile")).forEach((el, i) => {
       let d = el.querySelector(".deco");
       if (!d) { d = document.createElement("div"); d.className = "deco"; el.appendChild(d); }
       const key = theme + "|" + el.offsetWidth + "x" + el.offsetHeight;
@@ -982,16 +982,29 @@
     more.innerHTML = '<div class="glyph">' + glyph("more") + '</div><span class="label">More</span>';
     more.addEventListener("click", openMore);
     row.appendChild(more);
+    const bar = document.createElement("div");
+    bar.id = "focus-bar";
+    row.appendChild(bar);
     $("music").addEventListener("click", musicButton);
     setFocus(state.focus);
     renderMusic();
   }
   // Everything you can move between on the home screen: the apps, then music.
-  function tiles() { return Array.from($("row").children).concat([$("music")]); }
+  function tiles() { return Array.from($("row").querySelectorAll(".tile")).concat([$("music")]); }
   function setFocus(i) {
     const t = tiles();
     state.focus = Math.max(0, Math.min(t.length - 1, i));
     t.forEach((el, k) => el.classList.toggle("focused", k === state.focus));
+    // Glide the glow bar under the selected card (hidden on the music button).
+    const bar = $("focus-bar"), el = t[state.focus];
+    if (!bar) return;
+    const onRow = el && el.parentNode === $("row");
+    bar.classList.toggle("off", !onRow);
+    if (onRow) {
+      const w = el.offsetWidth * 0.46;
+      bar.style.width = w + "px";
+      bar.style.transform = "translateX(" + (el.offsetLeft + (el.offsetWidth - w) / 2) + "px)";
+    }
   }
 
   function launch(app) {
