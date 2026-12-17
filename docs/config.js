@@ -41,6 +41,8 @@ window.TV_CONFIG = {
 
   // A small "Good evening" line above the clock (design 1). Preview key G.
   greeting: true,
+  // Most info lines shown at once. Each only appears when it matters.
+  infoMax: 3,
   // Music fades out and stops during the late-night dim.
   sleepMusic: true,
 

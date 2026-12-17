@@ -153,8 +153,8 @@
     const all = events(t.getFullYear()).concat(events(t.getFullYear() + 1))
       .map((e) => Object.assign({ days: dayDiff(t, e.date) }, e))
       .filter((e) => e.days >= 0 && !(e.kind === "holiday" && e.days === 0)) // today's holiday is in the greeting
-      .filter((e) => e.days <= (e.kind === "holiday" ? 60 : 21));
-    return all.find((e) => e.kind === "holiday" && e.days <= 14) || all[0] || null;
+      .filter((e) => e.days <= (e.kind === "holiday" ? 14 : 3)); // only once it's close
+    return all[0] || null;
   }
   function eventText(e) {
     const when = e.days === 0 ? "today" : e.days === 1 ? "tomorrow" : "in " + e.days + " days";
@@ -304,27 +304,30 @@
     const t = now();
     $("greeting").innerHTML = greeting(t);
     $("greet1").innerHTML = state.greet ? greeting(t).replace(/\.$/, "").replace(/\.<\/em>$/, "</em>") : "";
-    const segs = []; // [icon, html]
-    if (state.sun) {
-      const beforeRise = t < state.sun.rise, beforeSet = t < state.sun.set;
-      if (beforeRise) segs.push(["sunrise", "Sunrise <b>" + fmtShort(state.sun.rise) + "</b>"]);
-      else if (beforeSet) segs.push(["sunset", "Sunset <b>" + fmtShort(state.sun.set) + "</b>"]);
-      else {
-        const tomorrow = new Date(t.getTime() + 86400000);
-        const lat = state.loc ? state.loc.lat : 41.88, lon = state.loc ? state.loc.lon : -87.63;
-        segs.push(["sunrise", "Sunrise <b>" + fmtShort(sunTimes(tomorrow, lat, lon).rise) + "</b>"]);
-      }
+    // Each line only shows when it matters, most important first, never more
+    // than 3 (CFG.infoMax). They're then shown in a steady order.
+    const cand = []; // [priority, order, icon, html]
+    const w = state.weather, h = t.getHours() + t.getMinutes() / 60;
+    if (w && w.next) {
+      cand.push([1, 2, /^Snow/.test(w.next) ? "snow" : /^Storm/.test(w.next) ? "storm" : "rain", w.next]);
     }
-    // Next date worth knowing. Holidays show up to 60 days out, the rest 21.
+    if (w && w.feels != null && Math.abs(w.feels - w.temp) >= 8) {
+      cand.push([2, 3, w.feels < w.temp ? "cold" : "hot", "Feels like <b>" + w.feels + "°</b>"]);
+    }
+    if (w && w.tmrHi != null && h >= 18) {
+      const [ti, td] = wxInfo(w.tmrCode, 1);
+      cand.push([3, 4, ti, "Tomorrow <b>" + w.tmrHi + "°</b>" + (td ? " " + esc(td.toLowerCase()) : "")]);
+    }
     const ev = nextEvent(t);
-    if (ev) segs.push([ev.icon, eventText(ev)]);
-    // Then rain or snow on the way, or a full moon. Otherwise nothing: fewer rows is fine.
-    const age = moonAge(t);
-    if (state.weather && state.weather.next) {
-      segs.push([/^Snow/.test(state.weather.next) ? "snow" : /^Storm/.test(state.weather.next) ? "storm" : "rain", state.weather.next]);
-    } else if (Math.abs(age - 14.77) < 1.2) {
-      segs.push(["fullmoon", "Full moon <b>tonight</b>"]);
+    if (ev) cand.push([4, 1, ev.icon, eventText(ev)]);
+    if (state.sun) {
+      const toSet = (state.sun.set - t) / 3600000, toRise = (state.sun.rise - t) / 3600000;
+      if (toSet > 0 && toSet <= 3 && toRise < 0) cand.push([5, 0, "sunset", "Sunset <b>" + fmtShort(state.sun.set) + "</b>"]);
+      else if (toRise > 0 && toRise <= 2.5) cand.push([5, 0, "sunrise", "Sunrise <b>" + fmtShort(state.sun.rise) + "</b>"]);
     }
+    if (h >= 16 && Math.abs(moonAge(t) - 14.77) < 1.2) cand.push([6, 5, "fullmoon", "Full moon <b>tonight</b>"]);
+    const segs = cand.sort((x, y) => x[0] - y[0]).slice(0, CFG.infoMax || 3)
+      .sort((x, y) => x[1] - y[1]).map((c) => [c[2], c[3]]);
     $("info").innerHTML = segs.map((s) =>
       '<span class="seg"><span class="ic">' + icon(s[0]) + "</span><span>" + pixelNums(s[1], 3) + "</span></span>").join("");
   }
@@ -332,6 +335,8 @@
 
   // ---------- weather ----------
   const ICONS = {
+    cold: ["....www.....", "....w.w.....", "....wbw.....", "....wbw.....", "....wbw.....", "....wbw.....", "...wbbbw....", "..wbbbbbw...", "..wbbbbbw...", "..wbbbbbw...", "...wbbbw....", "....www....."],
+    hot: ["....www.....", "....w.w.....", "....wow.....", "....wow.....", "....wow.....", "....wow.....", "...wooow....", "..wooooow...", "..wooooow...", "..wooooow...", "...wooow....", "....www....."],
     sun: ["....y..y....", "............", "..y.yyyy.y..", "...yyyyyy...", "..yyyyyyyy..", "y.yyyyyyyy.y",
           "y.yyyyyyyy.y", "..yyyyyyyy..", "...yyyyyy...", "..y.yyyy.y..", "............", "....y..y...."],
     moon: ["............", ".....www....", "...www......", "..www.......", "..ww........", ".www........",
@@ -425,7 +430,7 @@
     if (!state.loc) return;
     try {
       const u = "https://api.open-meteo.com/v1/forecast?latitude=" + state.loc.lat + "&longitude=" + state.loc.lon +
-        "&current=temperature_2m,weather_code,is_day&hourly=precipitation_probability,weather_code" +
+        "&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=precipitation_probability,weather_code" +
         "&daily=temperature_2m_max,temperature_2m_min,weather_code&temperature_unit=fahrenheit&timezone=auto&forecast_days=2";
       const j = await (await fetch(u)).json();
       const c = j.current;
@@ -433,6 +438,10 @@
       state.weather = {
         code: c.weather_code,
         temp: Math.round(c.temperature_2m),
+        feels: Math.round(c.apparent_temperature),
+        tmrHi: Math.round(j.daily.temperature_2m_max[1]),
+        tmrLo: Math.round(j.daily.temperature_2m_min[1]),
+        tmrCode: j.daily.weather_code ? j.daily.weather_code[1] : null,
         hi: Math.round(j.daily.temperature_2m_max[0]),
         lo: Math.round(j.daily.temperature_2m_min[0]),
         dayCode: j.daily.weather_code ? j.daily.weather_code[0] : null,
@@ -1318,6 +1327,7 @@
     fx.start();
     try { state.weather = JSON.parse(localStorage.getItem("wx") || "null"); } catch (e) { /* ignore */ }
     renderWeather();
+    renderHeadline(); // saved weather can add lines before fresh weather arrives
     updateWeather();
     if (isPreview) showPreviewHelp();
     // ?moment=N plays that scene's moment N right away (for previews).
