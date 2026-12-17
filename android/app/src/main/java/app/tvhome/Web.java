@@ -40,9 +40,10 @@ final class Web {
     // Music files on the box are served to the page from this made-up address.
     static final String MUSIC_HOST = "tvhome.local";
 
+    // Kept in the app's private storage: Android won't let the app read songs
+    // copied into its shared folder from a computer.
     static File musicDir(Context c) {
-        File base = c.getExternalFilesDir(null);
-        return base == null ? null : new File(base, "music");
+        return new File(c.getFilesDir(), "music");
     }
 
     /** A song from the box's music folder, or null for anything else. */
