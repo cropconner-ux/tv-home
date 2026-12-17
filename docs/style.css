@@ -184,6 +184,20 @@ html, body {
 .mode-ambient #headline { transform: translateY(80px); }
 .look-1 #headline, .look-2 #headline { display: none; }
 
+/* Design 1: an optional small greeting above the clock (key G). */
+#greet1 {
+  position: absolute;
+  left: 6px;
+  top: -50px;
+  font-family: "Pixelify", monospace;
+  font-size: 30px;
+  letter-spacing: 2px;
+  color: var(--ink-dim);
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+#greet1 em { font-style: normal; color: var(--ink); }
+.look-2 #greet1, .look-3 #greet1 { display: none; }
+
 #greeting {
   font-family: "Pixelify", monospace;
   font-size: 60px;
@@ -277,7 +291,7 @@ html, body {
   position: relative;
   width: 300px;
   height: 172px;
-  border-radius: 24px;
+  border-radius: 36px; /* rounded; deco.js bends its decorations to match (6 art px) */
   overflow: visible;
   /* Soft frosted cards with no outline, so the decorations on top
      (snow, lights, vines) look like they sit on the card itself. */
@@ -307,8 +321,8 @@ html, body {
   width: 0;
   height: 5px;
   border-radius: 3px;
-  background: var(--accent);
-  box-shadow: 0 0 14px var(--accent);
+  background: var(--tone, var(--accent));
+  box-shadow: 0 0 14px var(--tone, var(--accent));
   transform: translateX(-50%);
   opacity: 0;
   transition: width 0.45s var(--ease), opacity 0.45s;
@@ -368,7 +382,7 @@ html, body {
   -webkit-backdrop-filter: blur(18px);
 }
 .look-2.mode-ambient #row { transform: translate(-50%, 60px); }
-.look-2 .tile { width: 240px; height: 110px; border-radius: 18px; font-size: 26px; padding: 14px 18px; align-items: center; }
+.look-2 .tile { width: 240px; height: 110px; border-radius: 36px; font-size: 26px; padding: 14px 18px; align-items: center; }
 .look-2 .tile.small { width: 110px; font-size: 0; gap: 0; }
 .look-2 .tile.focused { transform: scale(1.08); }
 
@@ -431,7 +445,9 @@ html, body {
 .eq i {
   display: block;
   width: 5px;
-  background: var(--accent);
+  border-radius: 2px;
+  background: var(--tone, var(--accent));
+  transition: background 2s;
   animation: eq 3.4s ease-in-out infinite;
 }
 .eq i:nth-child(2) { animation-delay: -1.1s; }
@@ -457,7 +473,7 @@ html, body {
 .eq.leds { gap: 3px; }
 .eq.leds i {
   width: 6px;
-  background: repeating-linear-gradient(to top, var(--accent) 0 4px, transparent 4px 6px);
+  background: repeating-linear-gradient(to top, var(--tone, var(--accent)) 0 4px, transparent 4px 6px);
   animation: leds 3.2s steps(1) infinite;
 }
 .eq.leds i:nth-child(2) { animation-delay: -0.9s; }

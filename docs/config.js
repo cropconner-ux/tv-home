@@ -39,9 +39,10 @@ window.TV_CONFIG = {
     { name: "Fluid (SomaFM)", url: "https://ice4.somafm.com/fluid-128-mp3" },
   ],
 
-  // The day's d20 roll in the info rows: "fantasy" (on fantasy scenes),
-  // "always", or "off".
-  fantasyCalendar: "fantasy",
+  // A small "Good evening" line above the clock (design 1). Preview key G.
+  greeting: false,
+  // Music fades out and stops during the late-night dim.
+  sleepMusic: true,
 
   // Share of days that get a fantasy scene.
   fantasyShare: 0.25,
@@ -237,6 +238,8 @@ window.TV_CONFIG = {
   // Rare moments: every few minutes, something small happens in the scene.
   // Minutes between moments (a random wait between the two numbers).
   momentEvery: [4, 9],
+  // Rare moments play on the idle screen only. true = also on the home screen.
+  momentsOnHome: false,
 
   // Each scene's moments. Unlike "details", positions here are on a 480x270
   // grid (a quarter of the screen): [x, y] is where a creature's feet are.
@@ -267,7 +270,7 @@ window.TV_CONFIG = {
       { kind: "streak", rect: [220, 5, 240, 50], when: "night", weather: ["clear"] },
     ],
     "winter-2": [
-      { kind: "perch", sprite: "cardinal", at: [338, 171], hold: 10, when: "day" },
+      { kind: "perch", sprite: "cardinal", at: [338, 173], hold: 10, when: "day" },
       { kind: "perch", sprite: "owl", at: [430, 108], hold: 10, when: "night" },
     ],
     "winter-3": [
@@ -275,7 +278,6 @@ window.TV_CONFIG = {
       { kind: "perch", sprite: "cardinal", at: [186, 204], hold: 9, when: "day" },
     ],
     "spring-1": [
-      { kind: "walk", sprite: "duck", from: [360, 202], to: [-10, 214], speed: 7, step: 0.6 },
       { kind: "jump", at: [150, 205], when: "day" },
     ],
     "spring-2": [
@@ -286,11 +288,10 @@ window.TV_CONFIG = {
       { kind: "jump", at: [232, 244], color: "#c8a070" },
     ],
     "summer-1": [
-      { kind: "fireworks", rect: [195, 22, 50, 35], when: "night", weather: ["clear", "cloudy"] },
-      { kind: "perch", sprite: "cardinal", at: [214, 157], hold: 9, when: "day" },
+      { kind: "perch", sprite: "cardinal", at: [214, 159], hold: 9, when: "day" },
     ],
     "summer-2": [
-      { kind: "walk", sprite: "sailboat", from: [60, 135], to: [300, 135], speed: 4, step: 99 },
+      { kind: "walk", sprite: "sailboat", from: [215, 135], to: [330, 135], speed: 4, step: 99 },
       { kind: "jump", at: [140, 190], when: "day" },
       { kind: "fireworks", rect: [330, 50, 100, 40], when: "night", weather: ["clear", "cloudy"] },
     ],
@@ -303,7 +304,6 @@ window.TV_CONFIG = {
       { kind: "walk", sprite: "raccoon", from: [-20, 264], to: [120, 264], back: true, pause: 5, speed: 14, when: "night", scale: 2 },
     ],
     "fall-2": [
-      { kind: "walk", sprite: "squirrel", from: [214, 148], to: [284, 148], back: true, pause: 4, hop: true, speed: 30, step: 0.12, when: "day", scale: 2, pal: { o: "#8e8c94", w: "#ecebef" } },
       { kind: "walk", sprite: "deer", from: [-14, 205], to: [85, 208], back: true, pause: 8, speed: 9, step: 0.3, clip: [0, 0, 196, 270] },
     ],
     "fall-3": [
@@ -312,7 +312,6 @@ window.TV_CONFIG = {
     ],
     "halloween-1": [
       { kind: "walk", sprite: "blackcat", from: [-12, 191], to: [150, 191], back: true, pause: 6, speed: 11 },
-      { kind: "perch", sprite: "owl", at: [447, 110], hold: 10, when: "night" },
       { kind: "perch", sprite: "ghost", at: [318, 108], hold: 5, alpha: 0.55, when: "night" },
     ],
     "halloween-2": [
@@ -321,7 +320,6 @@ window.TV_CONFIG = {
     ],
     "halloween-3": [
       { kind: "walk", sprite: "blackcat", from: [-16, 264], to: [220, 264], back: true, pause: 5, speed: 16, scale: 2 },
-      { kind: "walk", sprite: "raccoon", from: [450, 256], to: [270, 256], back: true, pause: 5, speed: 14, clip: [0, 0, 422, 270], when: "night", scale: 2 },
     ],
     "thanksgiving-1": [
       { kind: "walk", sprite: "cat", from: [-16, 264], to: [150, 264], back: true, pause: 6, speed: 16, scale: 2 },
@@ -329,9 +327,6 @@ window.TV_CONFIG = {
     "thanksgiving-2": [
       { kind: "walk", sprite: "turkey", from: [-20, 228], to: [150, 222], back: true, pause: 6, speed: 12, step: 0.3, scale: 2 },
       { kind: "perch", sprite: "crow", at: [356, 212], hold: 9, when: "day" },
-    ],
-    "thanksgiving-3": [
-      { kind: "peek", sprite: "catpeek", at: [184, 229], dir: "up", dist: 7, hold: 5, clip: [0, 0, 480, 229], scale: 2 },
     ],
     "fantasy-1": [
       { kind: "eyes", at: [40, 200], color: "#ffd84a" },
@@ -363,7 +358,7 @@ window.TV_CONFIG = {
       { kind: "wisp", from: [300, 200], to: [460, 110], speed: 10, color: "#c8ffb0" },
     ],
     "fantasy-christmas": [
-      { kind: "fly", sprite: "sleigh", from: [-40, 48], to: [520, 10], speed: 26 },
+      { kind: "fly", sprite: "sleigh", from: [215, 44], to: [520, 12], speed: 26 },
       { kind: "walk", sprite: "fox", from: [-20, 256], to: [150, 256], back: true, pause: 4, speed: 22, scale: 2 },
     ],
     "fantasy-halloween": [
@@ -374,7 +369,6 @@ window.TV_CONFIG = {
       { kind: "eyes", at: [455, 150], color: "#c8ff8a" },
     ],
     "fantasy-summer": [
-      { kind: "serpent", from: [105, 152], to: [205, 156], speed: 7 },
       { kind: "streak", rect: [215, 5, 90, 35] },
     ],
   },

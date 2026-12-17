@@ -32,6 +32,7 @@
     lastInput: Date.now(),
     look: +(params.get("look") || localStorage.getItem("look") || CFG.look || 1),
     weatherTried: false,
+    greet: (params.get("greet") || localStorage.getItem("greet") || (CFG.greeting ? "1" : "0")) === "1",
     infoStyle: params.get("info") || localStorage.getItem("infoStyle") || CFG.infoStyle || "line",
     musicStyle: params.get("musicstyle") || localStorage.getItem("musicStyle") || CFG.musicStyle || 1,
     musicBlocked: false,
@@ -302,6 +303,7 @@
   function renderHeadline() {
     const t = now();
     $("greeting").innerHTML = greeting(t);
+    $("greet1").innerHTML = state.greet ? greeting(t).replace(/\.$/, "").replace(/\.<\/em>$/, "</em>") : "";
     const segs = []; // [icon, html]
     if (state.sun) {
       const beforeRise = t < state.sun.rise, beforeSet = t < state.sun.set;
@@ -330,10 +332,6 @@
       const trend = diff > 0 ? "  <b class=\"hl\">+" + diff + "m</b>" : diff < 0 ? "  " + diff + "m" : "";
       segs.push(["sun", "Daylight <b>" + hm + "</b>" + trend]);
     }
-    // Fantasy scenes add the day's d20 roll.
-    const cur = sceneById(state.currentId);
-    const fc = CFG.fantasyCalendar || "fantasy";
-    if (fc === "always" || (fc === "fantasy" && cur && cur.group === "fantasy")) segs.push(["d20", dailyRoll(t)]);
     $("info").innerHTML = segs.map((s) =>
       '<span class="seg"><span class="ic">' + icon(s[0]) + "</span><span>" + pixelNums(s[1], 3) + "</span></span>").join("");
   }
@@ -383,13 +381,6 @@
           "..wwwwwwwwww", "............", ".gggggggg...", "............", "............", "............"],
   };
   const ICON_COLORS = { y: "#ffd25a", w: "#f2f4fa", g: "#aab4c8", b: "#6ab8ff", o: "#ff9a4a", p: "#f7a6c8", e: "#7fcf6a", d: "#3a3744", k: "#7a7686", v: "#b88aff" };
-  // Fantasy scenes: the day's d20 roll, the same all day.
-  function dailyRoll(t) {
-    const r = hashStr("roll" + dayKey(t)) % 20 + 1;
-    if (r === 20) return "Today's roll <b>20</b>, a natural 20";
-    if (r === 1) return "Today's roll <b>1</b>, stay in by the fire";
-    return "Today's roll <b>" + r + "</b>";
-  }
   function icon(name) {
     const rows = ICONS[name] || ICONS.cloud;
     let s = '<svg viewBox="0 0 12 12" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">';
@@ -695,6 +686,7 @@
     const accent = ACCENTS[season] || "#ffb454";
     document.documentElement.style.setProperty("--accent", accent);
     document.documentElement.style.setProperty("--accent-soft", accent + "59");
+    applyTone();
     // Text needs more backing on bright daytime art.
     document.documentElement.style.setProperty("--scrim", (0.32 + state.daylight * 0.22).toFixed(2));
 
@@ -744,6 +736,51 @@
     syncStation();
   }
 
+  // The music bars and the tile glow take a color from the scene itself:
+  // the most common rich hue in the art, made soft and bright enough to read.
+  function sampleTone(img) {
+    try {
+      if (!img.naturalWidth) return null;
+      const c = document.createElement("canvas"); c.width = 64; c.height = 36;
+      const x = c.getContext("2d", { willReadFrequently: true });
+      x.drawImage(img, 0, 0, 64, 36);
+      const d = x.getImageData(0, 0, 64, 36).data, bins = new Array(24).fill(0), px = [];
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, ch = mx - mn;
+        if (ch < 0.18 || l < 0.18 || l > 0.9) continue; // skip greys, shadows and glare
+        let h = mx === r ? ((g - b) / ch) % 6 : mx === g ? (b - r) / ch + 2 : (r - g) / ch + 4;
+        h = (h * 60 + 360) % 360;
+        const wgt = ch * (0.5 + l); // brighter, richer pixels count more
+        bins[Math.floor(h / 15)] += wgt;
+        px.push([h, ch / (1 - Math.abs(2 * l - 1) || 1), wgt]);
+      }
+      let best = 0, bs = -1;
+      for (let i = 0; i < 24; i++) {
+        const sm = bins[i] + 0.5 * (bins[(i + 23) % 24] + bins[(i + 1) % 24]);
+        if (sm > bs) { bs = sm; best = i; }
+      }
+      if (!bins[best]) return null;
+      // Average the actual shades near the winning hue, so each scene gets its own.
+      const c0 = best * 15 + 7.5;
+      let sx = 0, sy = 0, ss = 0, sw = 0;
+      px.forEach((q) => {
+        const dh = Math.abs(((q[0] - c0 + 540) % 360) - 180);
+        if (dh > 25) return;
+        sx += Math.cos(q[0] * Math.PI / 180) * q[2]; sy += Math.sin(q[0] * Math.PI / 180) * q[2];
+        ss += q[1] * q[2]; sw += q[2];
+      });
+      const hue = (Math.atan2(sy, sx) * 180 / Math.PI + 360) % 360;
+      const sat = Math.max(55, Math.min(82, Math.round(ss / sw * 115)));
+      return "hsl(" + Math.round(hue) + ", " + sat + "%, 66%)";
+    } catch (e) { return null; }
+  }
+  function applyTone() {
+    const t = state.tones || {};
+    const tone = (state.daylight > 0.5 ? t.day : t.night) || t.day || t.night || "var(--accent)";
+    document.documentElement.style.setProperty("--tone", tone);
+  }
+
   function swapArt(files, key) {
     const art = $("art");
     const day = new Image(), night = new Image();
@@ -756,6 +793,8 @@
         if (state.pendingKey !== key) return;
         $("art-day").src = day.src;
         $("art-night").src = night.src;
+        state.tones = { day: sampleTone(day), night: sampleTone(night) };
+        applyTone();
         $("art-day").style.opacity = 1;
         state.sceneKey = key;
         state.pendingKey = "";
@@ -807,7 +846,7 @@
   audio.addEventListener("stalled", () => logMusic("stalled"));
   audio.addEventListener("playing", renderMusic);
   audio.addEventListener("pause", renderMusic);
-  function audible() { return !document.hidden; }
+  function audible() { return !document.hidden && !state.sleeping; }
   // Browsers won't play sound until you click or press a key. Until then the
   // stream starts muted (which they do allow), so it's ready the moment you do.
   // The TV app allows sound right away.
@@ -851,6 +890,16 @@
     const top = Math.max(0.05, Math.min(1, CFG.volume || 0.3));
     fadeTimer = setInterval(() => { v = Math.min(top, v + 0.01); audio.volume = v; if (v >= top) clearInterval(fadeTimer); }, 120);
   }
+  // Sleep timer: a long, gentle fade to silence, then stop.
+  function fadeOutStop() {
+    state.sleeping = true;
+    clearInterval(fadeTimer);
+    if (audio.paused) { renderMusic(); return; }
+    fadeTimer = setInterval(() => {
+      audio.volume = Math.max(0, audio.volume - 0.003);
+      if (audio.volume <= 0) { clearInterval(fadeTimer); stopMusic(); }
+    }, 300);
+  }
   function stopMusic() {
     clearTimeout(watchdog);
     audio.pause();
@@ -869,6 +918,7 @@
   // The music button: plays if it's on but silent, otherwise switches it on or off.
   function musicButton() {
     if (Date.now() - unlockedAt < 600) return; // this press just turned the sound on
+    state.sleeping = false; // pressing it wakes the music back up
     if (state.music && (audio.paused || audio.muted)) { unlock(); playMusic(); return; }
     state.music = !state.music;
     localStorage.setItem("music", state.music ? "on" : "off");
@@ -1062,6 +1112,8 @@
     state.mode = m;
     $("stage").classList.remove("mode-home", "mode-ambient");
     $("stage").classList.add("mode-" + m);
+    // Rare moments only play on the idle screen.
+    moments.paused = m !== "ambient" && CFG.momentsOnHome !== true;
     if (m === "ambient") closeMore();
   }
 
@@ -1187,6 +1239,13 @@
       toast("Info style " + (INFO_STYLES.indexOf(state.infoStyle) + 1) + " of 3");
       return true;
     }
+    if (key === "g") {
+      state.greet = !state.greet;
+      localStorage.setItem("greet", state.greet ? "1" : "0");
+      renderHeadline();
+      toast("Greeting " + (state.greet ? "on" : "off"));
+      return true;
+    }
     if (key === "n") {
       setMusicStyle(state.musicStyle % 3 + 1);
       toast("Music button " + state.musicStyle + " of 3");
@@ -1204,7 +1263,7 @@
   function showPreviewHelp() {
     const h = $("preview-help");
     h.innerHTML = "<div><b>← →</b>move  <b>Enter</b>open</div><div><b>↑</b>music button</div><div><b>A</b>idle screen</div>" +
-      "<div><b>L</b>try design 1, 2, 3</div><div><b>I</b>info style</div><div><b>N</b>music button style</div><div><b>D</b>tile decoration</div><div><b>R</b>rare moment now</div><div><b>A</b>then <b>← →</b>change scene</div>" +
+      "<div><b>L</b>try design 1, 2, 3</div><div><b>I</b>info style</div><div><b>N</b>music button style</div><div><b>G</b>greeting on/off</div><div><b>D</b>tile decoration</div><div><b>R</b>rare moment now</div><div><b>A</b>then <b>← →</b>change scene</div>" +
       "<div><b>S</b>change season</div><div><b>W</b>change weather</div><div><b>T</b>change time of day</div><div><b>M</b>music on/off</div>";
     h.hidden = false;
     setTimeout(() => h.classList.add("faded"), 12000);
@@ -1222,7 +1281,7 @@
       (musicLog.length ? "\n" + musicLog.join("\n") : "");
   }
   // Late-night dimming, and the slow drift that keeps the TV from burning in.
-  let lastCare = "", lastOverride;
+  let lastCare = "";
   function nightCare() {
     const t = now();
     const key = state.mode + Math.floor(t.getTime() / 60000) + (state.timeOverride || "");
@@ -1234,10 +1293,10 @@
     const st = $("stage");
     st.classList.toggle("late", late);
     st.style.setProperty("--late", L.brightness);
-    // Slow fade on the real clock. Instant when a preview time is picked or cleared.
-    const jumped = lastOverride !== undefined && lastOverride !== state.timeOverride;
-    lastOverride = state.timeOverride;
-    st.style.setProperty("--fade", state.timeOverride || jumped ? "1s" : "90s");
+    st.style.setProperty("--fade", state.timeOverride ? "1s" : "90s"); // previews change at once
+    // Sleep timer: in the late dim the music slowly fades out and stops.
+    if (late && !state.lateMusicDone && CFG.sleepMusic !== false) { state.lateMusicDone = true; fadeOutStop(); }
+    if (!late && state.lateMusicDone) { state.lateMusicDone = false; state.sleeping = false; if (state.music) playMusic(); }
     const mi = Math.floor(Date.now() / 60000);
     const amp = state.mode === "ambient" ? 22 : 8;
     st.style.setProperty("--dx", Math.round(Math.sin(mi / 9) * amp) + "px");

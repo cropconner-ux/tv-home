@@ -396,9 +396,9 @@
             const r = m.rect, cx = r[0] + R() * r[2], cy = r[1] + R() * r[3];
             const cols = m.colors || ["#ff6a5a", "#ffd25a", "#7ad0ff", "#b88aff", "#7fe08a", "#fff4e0"];
             const c = cols[Math.floor(R() * cols.length)];
-            const n = 44 + Math.floor(R() * 20), sp = 22 + R() * 14;
+            // Far-off and soft: a thin ring of sparks, no bright flash.
+            const n = 26 + Math.floor(R() * 10), sp = 16 + R() * 8;
             a.parts.push({ x: cx, y: cy + 30, vx: 0, vy: -60, t: 0, life: 0.5, c: "#fff0d0", rocket: true });
-            a.parts.push({ x: cx, y: cy, vx: 0, vy: 0, t: -0.5, life: 0.35, c: c, flash: true });
             for (let i = 0; i < n; i++) {
               const ang = (i / n) * Math.PI * 2 + R() * 0.1;
               const v = sp * (0.55 + R() * 0.5);
@@ -425,7 +425,7 @@
             p.r += dt * 2;
             glow(ctx, p.x, p.y, p.r * 2, rgb(p.c), 0.25 * life);
           } else {
-            ctx.fillStyle = "rgba(" + rgb(p.c) + "," + life.toFixed(3) + ")";
+            ctx.fillStyle = "rgba(" + rgb(p.c) + "," + (life * (fw ? 0.7 : 1)).toFixed(3) + ")";
             ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
             if (fw && life > 0.45) {
               ctx.fillStyle = "rgba(" + rgb(p.c) + "," + (life * 0.35).toFixed(3) + ")";
@@ -556,7 +556,10 @@
   };
   Moments.prototype.draw = function (ctx, dt, shadeAmt) {
     this.clock += dt;
-    if (!this.active && this.list.length && this.clock >= this.next) {
+    // "paused": no new moments start (the home screen stays calm); one already
+    // on screen finishes. The timer keeps waiting until the idle screen.
+    if (this.paused && this.clock >= this.next) this.next = this.clock + 20;
+    if (!this.active && !this.paused && this.list.length && this.clock >= this.next) {
       this.play();
       this.schedule();
     }
