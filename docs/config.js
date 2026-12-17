@@ -33,6 +33,9 @@ window.TV_CONFIG = {
   // Music: mellow lo-fi, all year. Streams are tried in order; if one
   // stops working the next one takes over. volume is 0 to 1.
   volume: 0.3,
+  // On the TV, the music button opens this app (if it's installed) instead of
+  // playing music itself. Remove this line to go back to the radio.
+  musicApp: { name: "Apple Music", pkg: "com.apple.android.music" },
   streams: [
     // SomaFM is listener-supported radio with no ads. Fluid: instrumental
     // hip-hop and chill beats. Drone Zone (all instrumental ambient) as a backup.
