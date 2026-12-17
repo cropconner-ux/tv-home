@@ -1,0 +1,33 @@
+# Builds the TV app (android/) into an installable file and posts it on the
+# repo's Releases page as "tvhome.apk". Runs only when the app's code changes.
+name: Build TV app
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/tv-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build
+        run: gradle -p android assembleDebug --no-daemon
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk tvhome.apk
+          gh release view tv-app >/dev/null 2>&1 || gh release create tv-app --title "TV app" --notes "Install tvhome.apk on the TV box."
+          gh release upload tv-app tvhome.apk --clobber
