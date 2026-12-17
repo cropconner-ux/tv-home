@@ -2,7 +2,10 @@ package app.tvhome;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.util.Log;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 
@@ -24,15 +27,30 @@ public class HomeWatch extends AccessibilityService {
         // The other home screens on the box, by name, so the Google settings
         // panel and other parts of that app still open as normal.
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-        for (ResolveInfo r : getPackageManager().queryIntentActivities(home, 0)) {
-            if (!r.activityInfo.packageName.equals(getPackageName())) homeScreens.add(r.activityInfo.name);
+        PackageManager pm = getPackageManager();
+        for (ResolveInfo r : pm.queryIntentActivities(home, PackageManager.MATCH_ALL)) {
+            ActivityInfo a = r.activityInfo;
+            if (a.packageName.equals(getPackageName())) continue;
+            homeScreens.add(a.name);
+            // The listed name can be a stand-in for the real screen: add that too.
+            if (a.targetActivity != null) homeScreens.add(a.targetActivity);
+            // Any other screen of that app with "home" in its name.
+            try {
+                ActivityInfo[] all = pm.getPackageInfo(a.packageName, PackageManager.GET_ACTIVITIES).activities;
+                if (all != null) for (ActivityInfo x : all) {
+                    if (x.name.toLowerCase().contains("home")) homeScreens.add(x.name);
+                }
+            } catch (Exception ignored) { }
         }
+        Log.i("TVHome", "watching for " + homeScreens);
     }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || e.getClassName() == null) return;
-        if (!homeScreens.contains(e.getClassName().toString())) return;
+        String cls = e.getClassName().toString();
+        Log.i("TVHome", "opened " + e.getPackageName() + " / " + cls);
+        if (!homeScreens.contains(cls)) return;
         long now = SystemClock.elapsedRealtime();
         if (now - lastJump < 1500) return;
         lastJump = now;
