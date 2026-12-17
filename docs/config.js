@@ -35,10 +35,10 @@ window.TV_CONFIG = {
   volume: 0.3,
   streams: [
     // SomaFM is listener-supported radio with no ads. Fluid: instrumental
-    // hip-hop and chill beats. Groove Salad as a backup.
+    // hip-hop and chill beats. Drone Zone (all instrumental ambient) as a backup.
     { name: "Fluid (SomaFM)", url: "https://ice2.somafm.com/fluid-128-mp3" },
     { name: "Fluid (SomaFM)", url: "https://ice4.somafm.com/fluid-128-mp3" },
-    { name: "Groove Salad (SomaFM)", url: "https://ice2.somafm.com/groovesalad-128-mp3" },
+    { name: "Drone Zone (SomaFM)", url: "https://ice2.somafm.com/dronezone-128-mp3" },
   ],
 
 
