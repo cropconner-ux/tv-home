@@ -827,12 +827,49 @@
   const audio = $("audio");
   const STREAMS = CFG.streams && CFG.streams.length ? CFG.streams : [{ name: "Lofi", url: "https://stream.laut.fm/lofi" }];
   let streamIdx = 0;
+  // Your own songs, copied onto the box into a folder named for the season
+  // (christmas, halloween, ...) or "all" for year round. They play shuffled
+  // and take over from the radio while there are any.
+  let tracks = [], trackIdx = 0, playlist = "";
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function readTracks(folder) {
+    try { return host && host.getTracks ? JSON.parse(host.getTracks(folder) || "[]") : []; } catch (e) { return []; }
+  }
+  function current() {
+    if (tracks.length) return { name: cap(playlist === "all" ? "my" : playlist) + " playlist", url: tracks[trackIdx] };
+    return STREAMS[streamIdx];
+  }
   function setStation() {
     fails = 0;
-    audio.src = STREAMS[streamIdx].url;
+    audio.src = current().url;
     renderMusic();
   }
-  function syncStation() { /* one lo-fi list all year */ }
+  function syncStation() {
+    let folder = state.season || "", list = folder ? readTracks(folder) : [];
+    if (!list.length) { folder = "all"; list = readTracks("all"); }
+    if (!list.length) folder = "";
+    if (folder === playlist && list.length === tracks.length) return;
+    playlist = folder;
+    tracks = shuffle(list);
+    trackIdx = 0;
+    if (audio.getAttribute("src")) {
+      const was = !audio.paused;
+      setStation();
+      if (was) playMusic();
+    }
+  }
+  function nextTrack() {
+    if (!tracks.length) return;
+    trackIdx = (trackIdx + 1) % tracks.length;
+    if (trackIdx === 0) shuffle(tracks);
+    audio.src = current().url;
+    renderMusic();
+    playMusic();
+  }
+  audio.addEventListener("ended", () => { if (tracks.length) nextTrack(); });
   let fails = 0, retryTimer = null;
   const musicLog = [];
   function logMusic(msg) {
@@ -842,20 +879,26 @@
   }
   audio.addEventListener("error", () => {
     if (!audio.getAttribute("src")) return;
-    logMusic("error " + (audio.error ? audio.error.code : "?") + " on " + STREAMS[streamIdx].name);
+    logMusic("error " + (audio.error ? audio.error.code : "?") + " on " + current().name);
     fails++;
+    if (tracks.length) {
+      // A song that won't play: skip it. If none of them play, use the radio.
+      if (fails >= tracks.length) { tracks = []; playlist = ""; setStation(); playMusic(); }
+      else { const f = fails; nextTrack(); fails = f; }
+      return;
+    }
     streamIdx = (streamIdx + 1) % STREAMS.length;
     renderMusic();
     clearTimeout(retryTimer);
     const wait = Math.min(60000, 1500 * Math.pow(2, Math.min(5, Math.floor(fails / STREAMS.length))));
     retryTimer = setTimeout(() => {
       if (!state.music) return;
-      audio.src = STREAMS[streamIdx].url;
-      logMusic("trying " + STREAMS[streamIdx].name);
+      audio.src = current().url;
+      logMusic("trying " + current().name);
       playMusic();
     }, wait);
   });
-  audio.addEventListener("playing", () => { fails = 0; logMusic("playing " + STREAMS[streamIdx].name); });
+  audio.addEventListener("playing", () => { fails = 0; logMusic("playing " + current().name); });
   audio.addEventListener("stalled", () => logMusic("stalled"));
   audio.addEventListener("playing", renderMusic);
   audio.addEventListener("pause", renderMusic);
@@ -926,7 +969,7 @@
     el.classList.toggle("paused", !playing);
     el.classList.toggle("waiting", state.music && !playing);
     // The station name only shows when the button is selected.
-    $("music-text").textContent = state.music ? STREAMS[streamIdx].name : "Music off";
+    $("music-text").textContent = state.music ? current().name : "Music off";
   }
   // The music button: plays if it's on but silent, otherwise switches it on or off.
   function musicButton() {

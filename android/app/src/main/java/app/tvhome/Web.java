@@ -7,8 +7,14 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.util.HashMap;
+import java.util.Map;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -29,6 +35,33 @@ final class Web {
         if (city != null && !city.isEmpty()) b.appendQueryParameter("city", city);
         if (screensaver) b.appendQueryParameter("mode", "ambient").appendQueryParameter("saver", "1");
         return b.build().toString();
+    }
+
+    // Music files on the box are served to the page from this made-up address.
+    static final String MUSIC_HOST = "tvhome.local";
+
+    static File musicDir(Context c) {
+        File base = c.getExternalFilesDir(null);
+        return base == null ? null : new File(base, "music");
+    }
+
+    /** A song from the box's music folder, or null for anything else. */
+    static WebResourceResponse musicFile(Context c, Uri u) {
+        if (!MUSIC_HOST.equals(u.getHost()) || u.getPathSegments().size() != 3) return null;
+        String folder = u.getPathSegments().get(1), name = u.getPathSegments().get(2);
+        if (!"music".equals(u.getPathSegments().get(0)) || !Bridge.safeName(folder) || name.contains("/") || name.startsWith(".")) return null;
+        File dir = musicDir(c);
+        if (dir == null) return null;
+        File f = new File(new File(dir, folder), name);
+        try {
+            if (!f.getCanonicalPath().startsWith(dir.getCanonicalPath() + File.separator) || !f.isFile()) return null;
+            Map<String, String> h = new HashMap<>();
+            h.put("Access-Control-Allow-Origin", "*");
+            h.put("Content-Length", String.valueOf(f.length()));
+            return new WebResourceResponse(Bridge.audioType(name), null, 200, "OK", h, new FileInputStream(f));
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -56,6 +89,11 @@ final class Web {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 // Only our own page may load here (it can open apps), never another site.
                 return !req.getUrl().toString().startsWith(BASE);
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                return musicFile(c, req.getUrl());
             }
 
             @Override

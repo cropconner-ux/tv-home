@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">TV Home</string>
+    <string name="home_watch_label">TV Home: Home button</string>
+    <string name="home_watch_desc">Opens TV Home when you press the Home button. It only sees when the Google home screen opens. It cannot see screen contents or anything you type.</string>
 </resources>

@@ -15,6 +15,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -89,4 +91,35 @@ final class Bridge {
     /** The page finds the city's location itself. */
     @JavascriptInterface
     public String getLocation() { return "null"; }
+
+    static boolean safeName(String s) { return s != null && s.matches("[a-z0-9_-]{1,40}"); }
+
+    static String audioType(String name) {
+        String n = name.toLowerCase();
+        if (n.endsWith(".mp3")) return "audio/mpeg";
+        if (n.endsWith(".m4a") || n.endsWith(".aac")) return "audio/mp4";
+        if (n.endsWith(".ogg") || n.endsWith(".oga")) return "audio/ogg";
+        if (n.endsWith(".wav")) return "audio/wav";
+        if (n.endsWith(".flac")) return "audio/flac";
+        return null;
+    }
+
+    /** The songs in one music folder on the box (e.g. "christmas"), as page addresses. */
+    @JavascriptInterface
+    public String getTracks(String folder) {
+        JSONArray out = new JSONArray();
+        String f = folder == null ? "" : folder.toLowerCase();
+        File root = Web.musicDir(ctx);
+        if (!safeName(f) || root == null) return out.toString();
+        root.mkdirs(); // so the folder is there to copy music into
+        File[] files = new File(root, f).listFiles();
+        if (files == null) return out.toString();
+        Arrays.sort(files);
+        for (File x : files) {
+            if (x.isFile() && !x.getName().startsWith(".") && audioType(x.getName()) != null) {
+                out.put("https://" + Web.MUSIC_HOST + "/music/" + f + "/" + android.net.Uri.encode(x.getName()));
+            }
+        }
+        return out.toString();
+    }
 }
