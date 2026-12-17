@@ -67,7 +67,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        HomeWatch.googleUntil = 0; // back on TV Home: Home comes here again
         hideBars();
         web.onResume();
         // Pick up changes to the page at least every 6 hours.

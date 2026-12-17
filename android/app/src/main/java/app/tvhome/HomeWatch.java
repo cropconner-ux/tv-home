@@ -20,11 +20,7 @@ import java.util.Set;
  */
 public class HomeWatch extends AccessibilityService {
     private final Set<String> homeScreens = new HashSet<>();
-    private long lastSeen;
-    private final long[] presses = new long[3];
-    // Set by pressing Home 3 times quickly: Google's home screen may stay until
-    // TV Home is opened again, or for 10 minutes.
-    static volatile long googleUntil;
+    private long lastJump;
 
     @Override
     protected void onServiceConnected() {
@@ -58,15 +54,8 @@ public class HomeWatch extends AccessibilityService {
         Log.i("TVHome", "opened " + e.getPackageName() + " / " + cls);
         if (!homeScreens.contains(cls)) return;
         long now = SystemClock.elapsedRealtime();
-        if (now - lastSeen < 300) return; // one opening, reported twice
-        lastSeen = now;
-        if (now < googleUntil) return;
-        presses[0] = presses[1]; presses[1] = presses[2]; presses[2] = now;
-        if (presses[0] > 0 && now - presses[0] < 3000) {
-            googleUntil = now + 10 * 60_000L;
-            presses[0] = presses[1] = presses[2] = 0;
-            return;
-        }
+        if (now - lastJump < 1500) return;
+        lastJump = now;
         Intent i = new Intent(this, MainActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         try { startActivity(i); } catch (Exception ignored) { }
