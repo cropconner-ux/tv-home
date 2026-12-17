@@ -40,7 +40,7 @@ window.TV_CONFIG = {
   ],
 
   // A small "Good evening" line above the clock (design 1). Preview key G.
-  greeting: false,
+  greeting: true,
   // Music fades out and stops during the late-night dim.
   sleepMusic: true,
 
